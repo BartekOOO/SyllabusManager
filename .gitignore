@@ -3,3 +3,7 @@
 ################################################################################
 
 /.vs
+/Syllabus/.vs/Syllabus.slnx
+/Syllabus/Syllabus.Api/bin/Debug/net9.0
+/Syllabus/Syllabus.Api/obj
+/Syllabus/Syllabus.Web/obj

@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Syllabus.Api/Syllabus.Api.csproj" />
+  <Project Path="Syllabus.Web/Syllabus.Web.csproj" />
+</Solution>
