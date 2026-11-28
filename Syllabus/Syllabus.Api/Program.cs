@@ -1,3 +1,7 @@
+using Microsoft.EntityFrameworkCore;
+using Syllabus.Api;
+using Syllabus.Api.Middlewares;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
@@ -16,7 +20,15 @@ builder.Services.AddCors(options =>
     });
 });
 
+builder.Services.AddDbContext<SyllabusDbContext>(options =>
+{
+    options.UseSqlServer(
+        builder.Configuration.GetConnectionString("DefaultConnection"));
+});
+
 var app = builder.Build();
+
+app.UseMiddleware<ExceptionMiddleware>();
 
 app.UseSwagger();
 app.UseSwaggerUI();
