@@ -1,7 +1,11 @@
-﻿namespace Syllabus.Api
+using System.Collections.Concurrent;
+
+namespace Syllabus.Api
 {
+    /// <summary>Przechowuje aktywne sesje użytkowników w pamięci aplikacji.</summary>
     public static class SessionStore
     {
-        public static Dictionary<string, int> Sessions { get; } = new Dictionary<string, int>();
+        /// <summary>Mapuje identyfikator sesji na identyfikator użytkownika.</summary>
+        public static ConcurrentDictionary<string, int> Sessions { get; } = new();
     }
 }

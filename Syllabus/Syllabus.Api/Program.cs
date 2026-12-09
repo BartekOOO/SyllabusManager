@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi.Models;
 using Syllabus.Api;
 using Syllabus.Api.Middlewares;
+using Syllabus.Api.Swagger;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -8,7 +10,18 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.AddSecurityDefinition("Session", new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.ApiKey,
+        Name = "Authorization",
+        In = ParameterLocation.Header,
+        Description = "Wpisz: Session {identyfikator sesji}"
+    });
+
+    options.OperationFilter<SessionAuthorizeOperationFilter>();
+});
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("Frontend", policy =>
@@ -28,12 +41,13 @@ builder.Services.AddDbContext<SyllabusDbContext>(options =>
 
 var app = builder.Build();
 
-app.UseMiddleware<ExceptionMiddleware>();
-
 app.UseSwagger();
 app.UseSwaggerUI();
 
+app.UseRouting();
 app.UseCors("Frontend");
+app.UseMiddleware<ExceptionMiddleware>();
+app.UseMiddleware<SessionAuthorizationMiddleware>();
 app.UseAuthorization();
 
 app.MapControllers();
