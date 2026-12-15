@@ -1,41 +1,478 @@
+/* ===== Czcionka Geologica (taka sama jak na stronie uczelni), pliki leżą lokalnie w wwwroot/fonts ===== */
+@font-face {
+    font-family: "Geologica";
+    font-display: swap;
+    font-style: normal;
+    font-weight: 400;
+    src: url("../fonts/geologica-latin-ext-400-normal.woff2") format("woff2");
+    unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@font-face {
+    font-family: "Geologica";
+    font-display: swap;
+    font-style: normal;
+    font-weight: 400;
+    src: url("../fonts/geologica-latin-400-normal.woff2") format("woff2");
+    unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+@font-face {
+    font-family: "Geologica";
+    font-display: swap;
+    font-style: normal;
+    font-weight: 500;
+    src: url("../fonts/geologica-latin-ext-500-normal.woff2") format("woff2");
+    unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@font-face {
+    font-family: "Geologica";
+    font-display: swap;
+    font-style: normal;
+    font-weight: 500;
+    src: url("../fonts/geologica-latin-500-normal.woff2") format("woff2");
+    unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+@font-face {
+    font-family: "Geologica";
+    font-display: swap;
+    font-style: normal;
+    font-weight: 600;
+    src: url("../fonts/geologica-latin-ext-600-normal.woff2") format("woff2");
+    unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@font-face {
+    font-family: "Geologica";
+    font-display: swap;
+    font-style: normal;
+    font-weight: 600;
+    src: url("../fonts/geologica-latin-600-normal.woff2") format("woff2");
+    unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+@font-face {
+    font-family: "Geologica";
+    font-display: swap;
+    font-style: normal;
+    font-weight: 700;
+    src: url("../fonts/geologica-latin-ext-700-normal.woff2") format("woff2");
+    unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@font-face {
+    font-family: "Geologica";
+    font-display: swap;
+    font-style: normal;
+    font-weight: 700;
+    src: url("../fonts/geologica-latin-700-normal.woff2") format("woff2");
+    unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+/* ===== Zmienne: kolory i kształty całej aplikacji (paleta wzorowana na stronie uczelni) ===== */
+:root {
+    --navy: #003d7c;
+    --navy-dark: #10233f;
+    --brand: #2f6bd8;
+    --brand-dark: #1a3e6e;
+    --brand-soft: #eaf0fb;
+    --heading: #005b88;
+    --ink: #212529;
+    --muted: #5f6877;
+    --page-bg: #f3f4f6;
+    --surface: #ffffff;
+    --border: #dfe3ea;
+    --radius: 10px;
+    --shadow-sm: 0 1px 2px rgba(16, 35, 63, 0.06), 0 1px 3px rgba(16, 35, 63, 0.08);
+    --shadow-md: 0 10px 30px rgba(16, 35, 63, 0.2);
+    --success: #2e7d32;
+    --success-soft: #e6f4ea;
+    --warning: #b45309;
+    --warning-soft: #fdf1dc;
+    --danger: #a82424;
+    --danger-soft: #fbeaea;
+
+    /* nadpisanie zmiennych Bootstrapa, żeby cała reszta brała nasze kolory i czcionkę */
+    --bs-body-font-family: "Geologica", "Open Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --bs-body-color: var(--ink);
+    --bs-body-bg: var(--page-bg);
+    --bs-secondary-color: var(--muted);
+    --bs-border-color: var(--border);
+    --bs-border-radius: 10px;
+    --bs-link-color: var(--heading);
+    --bs-link-color-rgb: 0, 91, 136;
+    --bs-link-hover-color: var(--navy);
+    --bs-primary: var(--brand);
+    --bs-primary-rgb: 47, 107, 216;
+}
+
+/* ===== Podstawy ===== */
 html, body {
-    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-family: var(--bs-body-font-family);
+    -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+    background: var(--brand-soft);
+}
+
+h1, h2, h3, h4, h5 {
+    color: var(--navy-dark);
+    font-weight: 500;
+}
+
+h1 {
+    color: var(--heading);
+    font-size: 1.7rem;
+    margin-bottom: 1.25rem;
 }
 
 h1:focus {
     outline: none;
 }
 
+h2 {
+    font-size: 1.35rem;
+}
+
+h5 {
+    font-size: 1.05rem;
+}
+
 a, .btn-link {
-    color: #0071c1;
+    color: var(--heading);
+    text-decoration: none;
 }
 
-.btn-primary {
-    color: #fff;
-    background-color: #1b6ec2;
-    border-color: #1861ac;
-}
-
-.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
-  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+a:hover, .btn-link:hover {
+    color: var(--navy);
+    text-decoration: underline;
 }
 
 .content {
-    padding-top: 1.1rem;
+    padding-top: 1.75rem;
+    padding-bottom: 2.5rem;
 }
 
+/* strona pojawia się lekko od dołu, bez przesady */
+.content > * {
+    animation: fade-in 0.2s ease-out;
+}
+
+@keyframes fade-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .content > * { animation: none; }
+}
+
+/* ===== Nagłówek strony: tytuł po lewej, przyciski po prawej ===== */
+.page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.page-header h1 {
+    margin: 0;
+}
+
+/* krótka niebieska kreska pod tytułem, jak przy nagłówkach sekcji na stronie uczelni */
+.page-header h1::after {
+    background: var(--brand);
+    border-radius: 2px;
+    content: "";
+    display: block;
+    height: 3px;
+    margin-top: 0.55rem;
+    width: 2.75rem;
+}
+
+.page-subtitle {
+    margin: 0.6rem 0 0;
+    color: var(--muted);
+}
+
+/* ===== Karty i tabele ===== */
+.card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+}
+
+.card-header {
+    background: transparent;
+    border-bottom: 1px solid var(--border);
+    color: var(--navy);
+    font-weight: 600;
+    padding: 1rem 1.25rem;
+}
+
+.card-body {
+    padding: 1.25rem;
+}
+
+/* karta, w której tabela sięga do samych krawędzi */
+.table-card {
+    overflow: hidden;
+}
+
+.table {
+    --bs-table-bg: transparent;
+    --bs-table-hover-bg: #f5f8fd;
+    --bs-table-hover-color: var(--ink);
+    font-size: 0.93rem;
+    margin-bottom: 0;
+}
+
+.table > thead > tr > th {
+    background: var(--brand-soft);
+    border-bottom: 1px solid var(--border);
+    color: var(--navy);
+    font-size: 0.74rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    padding: 0.8rem 1rem;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.table > tbody > tr > td {
+    border-color: var(--border);
+    padding: 0.9rem 1rem;
+    vertical-align: middle;
+}
+
+.table > tbody > tr:last-child > td {
+    border-bottom: 0;
+}
+
+.empty-state {
+    color: var(--muted);
+    padding: 3rem 1rem;
+    text-align: center;
+}
+
+/* ===== Formularze ===== */
+.form-label {
+    color: var(--navy-dark);
+    font-size: 0.85rem;
+    font-weight: 600;
+    margin-bottom: 0.35rem;
+}
+
+.form-control, .form-select {
+    background-color: #fff;
+    border: 1px solid #c9d1de;
+    border-radius: var(--radius);
+    padding: 0.6rem 0.8rem;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.form-control::placeholder {
+    color: #98a1b3;
+}
+
+.form-control:focus, .form-select:focus {
+    border-color: var(--brand);
+    box-shadow: 0 0 0 0.2rem rgba(47, 107, 216, 0.2);
+}
+
+.form-check-input:checked {
+    background-color: var(--brand);
+    border-color: var(--brand);
+}
+
+.form-check-input:focus {
+    border-color: var(--brand);
+    box-shadow: 0 0 0 0.2rem rgba(47, 107, 216, 0.2);
+}
+
+/* klasy, które Blazor sam dokłada do pól po walidacji */
 .valid.modified:not([type=checkbox]) {
-    outline: 1px solid #26b050;
+    border-color: var(--success);
+    outline: none;
 }
 
 .invalid {
-    outline: 1px solid red;
+    border-color: var(--danger);
+    outline: none;
 }
 
 .validation-message {
-    color: red;
+    color: var(--danger);
+    font-size: 0.8rem;
+    margin-top: 0.3rem;
 }
 
+/* ===== Przyciski ===== */
+.btn {
+    border-radius: var(--radius);
+    font-weight: 600;
+    padding: 0.55rem 1.1rem;
+    transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s, transform 0.05s;
+}
+
+.btn:active {
+    transform: translateY(1px);
+}
+
+.btn-sm {
+    border-radius: 8px;
+    padding: 0.3rem 0.75rem;
+}
+
+.btn-primary {
+    --bs-btn-bg: var(--brand);
+    --bs-btn-border-color: var(--brand);
+    --bs-btn-hover-bg: var(--brand-dark);
+    --bs-btn-hover-border-color: var(--brand-dark);
+    --bs-btn-active-bg: var(--brand-dark);
+    --bs-btn-active-border-color: var(--brand-dark);
+    --bs-btn-disabled-bg: var(--brand);
+    --bs-btn-disabled-border-color: var(--brand);
+    box-shadow: 0 1px 2px rgba(47, 107, 216, 0.35);
+}
+
+.btn-primary:hover {
+    box-shadow: 0 4px 12px rgba(26, 62, 110, 0.35);
+}
+
+.btn-outline-secondary {
+    --bs-btn-color: var(--navy);
+    --bs-btn-border-color: #c3cddd;
+    --bs-btn-hover-bg: var(--brand-soft);
+    --bs-btn-hover-color: var(--navy);
+    --bs-btn-hover-border-color: #9fb3d3;
+    --bs-btn-active-bg: #dbe6f8;
+    --bs-btn-active-color: var(--navy);
+    --bs-btn-active-border-color: #9fb3d3;
+}
+
+/* przyciski usuwania: czerwień z przycisków "zablokuj" ze strony uczelni */
+.btn-danger {
+    --bs-btn-bg: var(--danger);
+    --bs-btn-border-color: var(--danger);
+    --bs-btn-hover-bg: #861b1b;
+    --bs-btn-hover-border-color: #861b1b;
+    --bs-btn-active-bg: #861b1b;
+    --bs-btn-active-border-color: #861b1b;
+}
+
+.btn-outline-danger {
+    --bs-btn-color: var(--danger);
+    --bs-btn-border-color: #e3b4b4;
+    --bs-btn-hover-bg: var(--danger-soft);
+    --bs-btn-hover-color: var(--danger);
+    --bs-btn-hover-border-color: var(--danger);
+    --bs-btn-active-bg: #f6d5d5;
+    --bs-btn-active-color: var(--danger);
+    --bs-btn-active-border-color: var(--danger);
+}
+
+.btn:focus-visible, .btn-link.nav-link:focus-visible {
+    box-shadow: 0 0 0 0.2rem rgba(47, 107, 216, 0.35);
+    outline: none;
+}
+
+/* ===== Komunikaty ===== */
+.alert {
+    border: 0;
+    border-left: 4px solid;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+    padding: 0.85rem 1rem;
+}
+
+.alert-danger {
+    background: var(--danger-soft);
+    border-color: var(--danger);
+    color: #5e1414;
+}
+
+.alert-success {
+    background: var(--success-soft);
+    border-color: var(--success);
+    color: #1b4d1f;
+}
+
+.alert-warning {
+    background: var(--warning-soft);
+    border-color: #d97706;
+    color: #78350f;
+}
+
+/* ===== Status sylabusa jako kolorowa pigułka ===== */
+.status-badge {
+    align-items: center;
+    border-radius: 999px;
+    display: inline-flex;
+    font-size: 0.78rem;
+    font-weight: 600;
+    gap: 0.4rem;
+    padding: 0.22rem 0.7rem;
+    white-space: nowrap;
+}
+
+.status-badge::before {
+    background: currentColor;
+    border-radius: 50%;
+    content: "";
+    height: 0.45rem;
+    width: 0.45rem;
+}
+
+.status-draft {
+    background: var(--warning-soft);
+    color: var(--warning);
+}
+
+.status-published {
+    background: var(--success-soft);
+    color: var(--success);
+}
+
+.status-archived {
+    background: #eceff5;
+    color: #5b6478;
+}
+
+/* ===== Strony logowania i rejestracji ===== */
+.auth-page {
+    align-items: center;
+    background:
+        radial-gradient(circle at 18% 8%, rgba(47, 107, 216, 0.6) 0, transparent 48%),
+        linear-gradient(160deg, #003d7c 0%, #10233f 100%);
+    display: flex;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 1.5rem;
+}
+
+.auth-card {
+    background: var(--surface);
+    border-radius: 14px;
+    /* niebieski pasek u góry karty (inset, żeby nie wykrzywiał rogów) */
+    box-shadow: inset 0 4px 0 var(--brand), var(--shadow-md);
+    max-width: 420px;
+    padding: 2rem;
+    width: 100%;
+}
+
+.auth-card h1 {
+    font-size: 1.5rem;
+    text-align: center;
+}
+
+/* ===== Elementy techniczne Blazora ===== */
 #blazor-error-ui {
     color-scheme: light only;
     background: lightyellow;
@@ -64,7 +501,7 @@ a, .btn-link {
 }
 
     .blazor-error-boundary::after {
-        content: "An error has occurred."
+        content: "Wystąpił błąd."
     }
 
 .loading-progress {
@@ -84,7 +521,7 @@ a, .btn-link {
     }
 
         .loading-progress circle:last-child {
-            stroke: #1b6ec2;
+            stroke: var(--brand);
             stroke-dasharray: calc(3.141 * var(--blazor-load-percentage, 0%) * 0.8), 500%;
             transition: stroke-dasharray 0.05s ease-in-out;
         }
@@ -97,7 +534,7 @@ a, .btn-link {
 }
 
     .loading-progress-text:after {
-        content: var(--blazor-load-percentage-text, "Loading");
+        content: var(--blazor-load-percentage-text, "Ładowanie");
     }
 
 code {
