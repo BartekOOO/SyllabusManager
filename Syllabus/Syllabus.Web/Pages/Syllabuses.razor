@@ -1,0 +1,284 @@
+﻿@page "/syllabuses"
+@using Syllabus.Web.Enums
+@using Syllabus.Web.Helpers
+@using Syllabus.Web.Responses
+@inject ApiClient Api
+@inject SyllabusListState State
+
+<PageTitle>Sylabusy</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1>Sylabusy</h1>
+        <p class="page-subtitle">Wyszukuj i przeglądaj sylabusy przedmiotów.</p>
+    </div>
+    <a class="btn btn-primary" href="syllabuses/new">Dodaj sylabus</a>
+</div>
+
+@if (_error is not null)
+{
+    <div class="alert alert-danger">
+        <div>@_error</div>
+        <button type="button" class="btn btn-outline-danger btn-sm mt-2" @onclick="LoadAsync">Spróbuj ponownie</button>
+    </div>
+}
+else if (_syllabuses is null)
+{
+    <p class="text-muted">Ładowanie...</p>
+}
+else
+{
+    List<CreateSyllabusResponse> results = GetResults();
+
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div class="btn-group" role="group">
+            @foreach (var tab in StatusTabs)
+            {
+                <button type="button" class="btn @(State.Status == tab.Status ? "btn-primary" : "btn-outline-secondary")"
+                        @onclick="() => State.Status = tab.Status">
+                    @tab.Label
+                </button>
+            }
+        </div>
+        <span class="text-muted">Wyników: @results.Count</span>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-lg-8">
+                    <label class="form-label" for="search">Szukaj</label>
+                    <input id="search" class="form-control" placeholder="Nazwa przedmiotu lub kod" @bind="State.Search" @bind:event="oninput" />
+                </div>
+
+                <div class="col-lg-4">
+                    <label class="form-label" for="sort">Sortowanie</label>
+                    <select id="sort" class="form-select" @bind="State.Sort">
+                        <option value="name">Nazwa A–Z</option>
+                        <option value="nameDesc">Nazwa Z–A</option>
+                        <option value="year">Rok akademicki (najnowsze)</option>
+                        <option value="semester">Semestr</option>
+                        <option value="ects">Punkty ECTS (najwięcej)</option>
+                    </select>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label" for="fieldOfStudy">Kierunek</label>
+                    <select id="fieldOfStudy" class="form-select" @bind="State.FieldOfStudyId">
+                        <option value="0">Wszystkie</option>
+                        @foreach (FieldOfStudyResponse fieldOfStudy in _fieldsOfStudy)
+                        {
+                            <option value="@fieldOfStudy.Id">@fieldOfStudy.Name</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label" for="degreeLevel">Poziom studiów</label>
+                    <select id="degreeLevel" class="form-select" @bind="State.DegreeLevel">
+                        <option value="">Wszystkie</option>
+                        @foreach (DegreeLevel level in Enum.GetValues<DegreeLevel>())
+                        {
+                            <option value="@level">@EnumLabels.Label(level)</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label" for="studyProfile">Profil studiów</label>
+                    <select id="studyProfile" class="form-select" @bind="State.StudyProfile">
+                        <option value="">Wszystkie</option>
+                        @foreach (StudyProfile profile in Enum.GetValues<StudyProfile>())
+                        {
+                            <option value="@profile">@EnumLabels.Label(profile)</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label" for="studyMode">Forma studiów</label>
+                    <select id="studyMode" class="form-select" @bind="State.StudyMode">
+                        <option value="">Wszystkie</option>
+                        @foreach (StudyMode mode in Enum.GetValues<StudyMode>())
+                        {
+                            <option value="@mode">@EnumLabels.Label(mode)</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label" for="semester">Semestr</label>
+                    <select id="semester" class="form-select" @bind="State.Semester">
+                        <option value="0">Wszystkie</option>
+                        @foreach (int semester in _semesters)
+                        {
+                            <option value="@semester">@semester</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label" for="academicYear">Rok akademicki</label>
+                    <select id="academicYear" class="form-select" @bind="State.AcademicYear">
+                        <option value="">Wszystkie</option>
+                        @foreach (string year in _academicYears)
+                        {
+                            <option value="@year">@year</option>
+                        }
+                    </select>
+                </div>
+            </div>
+
+            <div class="mt-3 text-end">
+                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="State.ClearFilters">Wyczyść filtry</button>
+            </div>
+        </div>
+    </div>
+
+    @if (results.Count == 0)
+    {
+        <div class="card">
+            <div class="empty-state">Brak wyników. Zmień kryteria wyszukiwania albo wyczyść filtry.</div>
+        </div>
+    }
+    else
+    {
+        <div class="card table-card">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Kod</th>
+                            <th>Przedmiot</th>
+                            <th>Kierunek</th>
+                            <th>Studia</th>
+                            <th>Rok</th>
+                            <th>Sem.</th>
+                            <th>ECTS</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (CreateSyllabusResponse syllabus in results)
+                        {
+                            SubjectResponse? subject = _subjects.GetValueOrDefault(syllabus.SubjectId);
+
+                            <tr>
+                                <td>@subject?.Code</td>
+                                <td>
+                                    <a class="fw-semibold" href="syllabuses/@syllabus.Id">@subject?.NamePl</a>
+                                    <div class="small text-muted">@subject?.NameEn</div>
+                                </td>
+                                <td>@_fieldsOfStudy.FirstOrDefault(field => field.Id == syllabus.FieldOfStudyId)?.Name</td>
+                                <td>
+                                    @(EnumLabels.Label<DegreeLevel>(syllabus.DegreeLevel))
+                                    <div class="small text-muted">@(EnumLabels.Label<StudyProfile>(syllabus.StudyProfile))</div>
+                                </td>
+                                <td>@syllabus.AcademicYear</td>
+                                <td>@syllabus.Semester</td>
+                                <td>@syllabus.EctsCredits.ToString("0.##")</td>
+                                <td>
+                                    <span class="status-badge status-@syllabus.Status.ToLower()">@(EnumLabels.Label<SyllabusStatus>(syllabus.Status))</span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private static readonly (SyllabusStatus Status, string Label)[] StatusTabs =
+    [
+        (SyllabusStatus.Published, "Opublikowane"),
+        (SyllabusStatus.Archived, "Zarchiwizowane"),
+        (SyllabusStatus.Draft, "Wersje robocze")
+    ];
+
+    private List<CreateSyllabusResponse>? _syllabuses;
+    private Dictionary<int, SubjectResponse> _subjects = [];
+    private List<FieldOfStudyResponse> _fieldsOfStudy = [];
+    private List<SyllabusClassResponse> _classes = [];
+    private List<int> _semesters = [];
+    private List<string> _academicYears = [];
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+
+        try
+        {
+            var syllabuses = Api.GetAsync<List<CreateSyllabusResponse>>("api/syllabuses/get-syllabuses");
+            var subjects = Api.GetAsync<List<SubjectResponse>>("api/subjects/get-subjects");
+            var fieldsOfStudy = Api.GetAsync<List<FieldOfStudyResponse>>("api/fields-of-study");
+            var classes = Api.GetAsync<List<SyllabusClassResponse>>("api/syllabus-classes");
+
+            await Task.WhenAll(syllabuses, subjects, fieldsOfStudy, classes);
+
+            _syllabuses = await syllabuses ?? [];
+            _subjects = (await subjects ?? []).ToDictionary(subject => subject.Id);
+            _fieldsOfStudy = await fieldsOfStudy ?? [];
+            _classes = await classes ?? [];
+
+            _semesters = _syllabuses.Select(syllabus => syllabus.Semester).Distinct().Order().ToList();
+            _academicYears = _syllabuses.Select(syllabus => syllabus.AcademicYear).Distinct().OrderDescending().ToList();
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private List<CreateSyllabusResponse> GetResults()
+    {
+        string search = State.Search.Trim();
+
+        IEnumerable<CreateSyllabusResponse> results = _syllabuses!
+            .Where(syllabus => syllabus.Status == State.Status.ToString())
+            .Where(syllabus => State.FieldOfStudyId == 0 || syllabus.FieldOfStudyId == State.FieldOfStudyId)
+            .Where(syllabus => State.DegreeLevel == "" || syllabus.DegreeLevel == State.DegreeLevel)
+            .Where(syllabus => State.StudyProfile == "" || syllabus.StudyProfile == State.StudyProfile)
+            .Where(syllabus => State.Semester == 0 || syllabus.Semester == State.Semester)
+            .Where(syllabus => State.AcademicYear == "" || syllabus.AcademicYear == State.AcademicYear)
+            .Where(syllabus => State.StudyMode == "" || HasClassIn(syllabus))
+            .Where(syllabus => search.Length == 0 || Matches(syllabus, search));
+
+        return State.Sort switch
+        {
+            "nameDesc" => results.OrderByDescending(GetName).ToList(),
+            "year" => results.OrderByDescending(syllabus => syllabus.AcademicYear).ThenBy(GetName).ToList(),
+            "semester" => results.OrderBy(syllabus => syllabus.Semester).ThenBy(GetName).ToList(),
+            "ects" => results.OrderByDescending(syllabus => syllabus.EctsCredits).ThenBy(GetName).ToList(),
+            _ => results.OrderBy(GetName).ToList()
+        };
+    }
+
+    // forma studiów jest przy zajęciach, nie przy samym sylabusie
+    private bool HasClassIn(CreateSyllabusResponse syllabus)
+    {
+        return _classes.Any(item => item.SyllabusId == syllabus.Id && item.StudyMode.ToString() == State.StudyMode);
+    }
+
+    private bool Matches(CreateSyllabusResponse syllabus, string search)
+    {
+        if (!_subjects.TryGetValue(syllabus.SubjectId, out SubjectResponse? subject))
+            return false;
+
+        return subject.NamePl.Contains(search, StringComparison.OrdinalIgnoreCase)
+            || subject.NameEn.Contains(search, StringComparison.OrdinalIgnoreCase)
+            || subject.Code.Contains(search, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private string GetName(CreateSyllabusResponse syllabus)
+    {
+        return _subjects.TryGetValue(syllabus.SubjectId, out SubjectResponse? subject) ? subject.NamePl : string.Empty;
+    }
+}

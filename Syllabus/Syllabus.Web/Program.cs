@@ -14,5 +14,6 @@ builder.Services.AddScoped(sp => new HttpClient
 });
 builder.Services.AddScoped<SessionService>();
 builder.Services.AddScoped<ApiClient>();
+builder.Services.AddScoped<SyllabusListState>();
 
 await builder.Build().RunAsync();

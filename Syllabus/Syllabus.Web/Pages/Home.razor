@@ -1,7 +1,10 @@
 ﻿@page "/"
+@inject NavigationManager Navigation
 
-<PageTitle>Sylabusy</PageTitle>
-
-<h1>Sylabusy</h1>
-
-<p>System do zarządzania sylabusami akademickimi.</p>
+@code {
+    protected override void OnInitialized()
+    {
+        // lista sylabusów jest stroną główną
+        Navigation.NavigateTo("syllabuses", replace: true);
+    }
+}
