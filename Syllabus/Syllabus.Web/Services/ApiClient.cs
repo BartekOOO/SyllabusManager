@@ -6,17 +6,12 @@ using Microsoft.AspNetCore.Components;
 
 namespace Syllabus.Web.Services
 {
-    /// <summary>Wysyła zapytania do API i zamienia błędy na czytelne komunikaty.</summary>
     public sealed class ApiClient
     {
         private readonly HttpClient _http;
         private readonly SessionService _session;
         private readonly NavigationManager _navigation;
 
-        /// <summary>Tworzy klienta API.</summary>
-        /// <param name="http">Klient HTTP z adresem API.</param>
-        /// <param name="session">Sesja użytkownika dokładana do nagłówka.</param>
-        /// <param name="navigation">Potrzebny do przekierowania na logowanie po błędzie 401.</param>
         public ApiClient(HttpClient http, SessionService session, NavigationManager navigation)
         {
             _http = http;
@@ -24,44 +19,38 @@ namespace Syllabus.Web.Services
             _navigation = navigation;
         }
 
-        /// <summary>Pobiera dane (GET) i zamienia je na obiekt.</summary>
         public async Task<T?> GetAsync<T>(string url)
         {
             using HttpResponseMessage response = await SendAsync(HttpMethod.Get, url);
             return await response.Content.ReadFromJsonAsync<T>();
         }
 
-        /// <summary>Wysyła dane (POST) i zamienia odpowiedź na obiekt.</summary>
         public async Task<T?> PostAsync<T>(string url, object body)
         {
             using HttpResponseMessage response = await SendAsync(HttpMethod.Post, url, body);
             return await response.Content.ReadFromJsonAsync<T>();
         }
 
-        /// <summary>Wysyła dane (POST) i ignoruje treść odpowiedzi.</summary>
         public async Task PostAsync(string url, object body)
         {
             using HttpResponseMessage response = await SendAsync(HttpMethod.Post, url, body);
         }
 
-        /// <summary>Wysyła dane (POST) i zwraca odpowiedź jako tekst. Używane przy logowaniu.</summary>
         public async Task<string> PostForTextAsync(string url, object body)
         {
             using HttpResponseMessage response = await SendAsync(HttpMethod.Post, url, body);
             string text = await response.Content.ReadAsStringAsync();
 
-            // API zwraca sam identyfikator, czasem w cudzysłowie
+            // identyfikator sesji bywa w cudzysłowie
             return text.Trim().Trim('"');
         }
 
-        /// <summary>Zmienia dane (PUT) i zamienia odpowiedź na obiekt.</summary>
         public async Task<T?> PutAsync<T>(string url, object body)
         {
             using HttpResponseMessage response = await SendAsync(HttpMethod.Put, url, body);
             return await response.Content.ReadFromJsonAsync<T>();
         }
 
-        /// <summary>Usuwa dane (DELETE).</summary>
         public async Task DeleteAsync(string url)
         {
             using HttpResponseMessage response = await SendAsync(HttpMethod.Delete, url);
@@ -75,7 +64,7 @@ namespace Syllabus.Web.Services
             if (body is not null)
                 request.Content = JsonContent.Create(body, body.GetType());
 
-            // API oczekuje nagłówka w formie: Authorization: Session {identyfikator}
+            // nagłówek: Authorization: Session {identyfikator}
             if (_session.IsLoggedIn)
                 request.Headers.Authorization = new AuthenticationHeaderValue("Session", _session.SessionId);
 
@@ -98,7 +87,7 @@ namespace Syllabus.Web.Services
             HttpStatusCode statusCode = response.StatusCode;
             response.Dispose();
 
-            // sesje siedzą w pamięci API, po jego restarcie trzeba zalogować się od nowa
+            // po restarcie API sesje znikają, wracamy na logowanie
             if (statusCode == HttpStatusCode.Unauthorized)
             {
                 await _session.SignOutAsync();
@@ -108,14 +97,13 @@ namespace Syllabus.Web.Services
             throw new ApiException(statusCode, message);
         }
 
-        // API zwraca błędy w kilku formach: { "message": "..." }, lista błędów walidacji,
-        // sam tekst albo pustą odpowiedź (401 i 403)
+        // API zwraca błędy w różnych formach (JSON, sam tekst, pusta odpowiedź)
         private static async Task<string> ReadErrorAsync(HttpResponseMessage response)
         {
             string body = await response.Content.ReadAsStringAsync();
             string? message = ExtractMessage(body);
 
-            // część komunikatów w backendzie ma zepsute polskie znaki, takich nie pokazujemy
+            // zepsute polskie znaki z backendu zastępujemy komunikatem domyślnym
             if (string.IsNullOrWhiteSpace(message) || message.Contains('�'))
                 return DefaultMessage(response.StatusCode);
 
@@ -168,7 +156,7 @@ namespace Syllabus.Web.Services
             }
             catch (JsonException)
             {
-                // to nie jest JSON, więc traktujemy odpowiedź jako zwykły tekst
+                // zwykły tekst, nie JSON
                 return body.Trim();
             }
         }

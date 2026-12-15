@@ -1,0 +1,68 @@
+﻿@page "/login"
+@layout AuthLayout
+@inject ApiClient Api
+@inject SessionService Session
+@inject NavigationManager Navigation
+
+<PageTitle>Logowanie</PageTitle>
+
+<h1>Logowanie</h1>
+<p class="text-center text-muted mb-4">Zaloguj się do systemu sylabusów</p>
+
+@if (_error is not null)
+{
+    <div class="alert alert-danger">@_error</div>
+}
+
+<EditForm Model="_request" OnValidSubmit="SignInAsync">
+    <DataAnnotationsValidator />
+
+    <div class="mb-3">
+        <label class="form-label" for="email">Adres e-mail</label>
+        <InputText id="email" type="email" class="form-control" autocomplete="username" @bind-Value="_request.Email" />
+        <ValidationMessage For="() => _request.Email" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label" for="password">Hasło</label>
+        <InputText id="password" type="password" class="form-control" autocomplete="current-password" @bind-Value="_request.Password" />
+        <ValidationMessage For="() => _request.Password" />
+    </div>
+
+    <button type="submit" class="btn btn-primary w-100" disabled="@_busy">
+        @(_busy ? "Logowanie..." : "Zaloguj się")
+    </button>
+</EditForm>
+
+@code {
+    private readonly LoginRequest _request = new();
+    private string? _error;
+    private bool _busy;
+
+    protected override void OnInitialized()
+    {
+        if (Session.IsLoggedIn)
+            Navigation.NavigateTo("", replace: true);
+    }
+
+    private async Task SignInAsync()
+    {
+        _error = null;
+        _busy = true;
+
+        try
+        {
+            string sessionId = await Api.PostForTextAsync("api/users/login", _request);
+            await Session.SignInAsync(sessionId, _request.Email);
+            Navigation.NavigateTo("");
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

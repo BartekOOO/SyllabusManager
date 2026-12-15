@@ -2,7 +2,6 @@ using Syllabus.Web.Enums;
 
 namespace Syllabus.Web.Helpers
 {
-    /// <summary>Zamienia wartości enumów na polskie nazwy pokazywane w interfejsie.</summary>
     public static class EnumLabels
     {
         private static readonly Dictionary<Enum, string> Labels = new()
@@ -38,13 +37,13 @@ namespace Syllabus.Web.Helpers
             [UserRole.Administrator] = "Administrator"
         };
 
-        /// <summary>Zwraca polską nazwę wartości enuma.</summary>
         public static string Label(Enum value)
         {
+            // brak tłumaczenia, zostaje nazwa enuma
             return Labels.TryGetValue(value, out string? label) ? label : value.ToString();
         }
 
-        /// <summary>Zwraca polską nazwę dla wartości, którą API przysłało jako tekst, np. "FirstCycle".</summary>
+        // API zwraca enumy w sylabusie jako tekst, np. "FirstCycle"
         public static string Label<TEnum>(string? name) where TEnum : struct, Enum
         {
             return Enum.TryParse(name, out TEnum value) ? Label(value) : name ?? string.Empty;

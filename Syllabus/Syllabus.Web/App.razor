@@ -1,12 +1,28 @@
-﻿<Router AppAssembly="@typeof(App).Assembly">
-    <Found Context="routeData">
-        <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
-        <FocusOnNavigate RouteData="@routeData" Selector="h1" />
-    </Found>
-    <NotFound>
-        <PageTitle>Nie znaleziono</PageTitle>
-        <LayoutView Layout="@typeof(MainLayout)">
-            <p role="alert">Nie ma takiej strony.</p>
-        </LayoutView>
-    </NotFound>
-</Router>
+﻿@inject SessionService Session
+
+@if (_loaded)
+{
+    <Router AppAssembly="@typeof(App).Assembly">
+        <Found Context="routeData">
+            <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
+            <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+        </Found>
+        <NotFound>
+            <PageTitle>Nie znaleziono</PageTitle>
+            <LayoutView Layout="@typeof(MainLayout)">
+                <p role="alert">Nie ma takiej strony.</p>
+            </LayoutView>
+        </NotFound>
+    </Router>
+}
+
+@code {
+    private bool _loaded;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // bez tego po odświeżeniu strony na chwilę wyskakiwałoby logowanie
+        await Session.LoadAsync();
+        _loaded = true;
+    }
+}

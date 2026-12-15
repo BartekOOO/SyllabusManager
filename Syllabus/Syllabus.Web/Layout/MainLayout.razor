@@ -1,14 +1,51 @@
 ﻿@inherits LayoutComponentBase
-<div class="page">
-    <div class="sidebar">
-        <NavMenu />
+@implements IDisposable
+@inject SessionService Session
+@inject NavigationManager Navigation
+
+@if (Session.IsLoggedIn)
+{
+    <div class="page">
+        <div class="sidebar">
+            <NavMenu />
+        </div>
+
+        <main>
+            <div class="top-row px-4">
+                <span class="text-muted">@Session.Email</span>
+                <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="Session.SignOutAsync">Wyloguj</button>
+            </div>
+
+            <article class="content px-4">
+                @Body
+            </article>
+        </main>
     </div>
+}
 
-    <main>
-        <div class="top-row px-4"></div>
+@code {
+    protected override void OnInitialized()
+    {
+        Session.Changed += OnSessionChanged;
+        RedirectIfSignedOut();
+    }
 
-        <article class="content px-4">
-            @Body
-        </article>
-    </main>
-</div>
+    // po wylogowaniu (także po błędzie 401) wracamy na logowanie
+    private void OnSessionChanged()
+    {
+        RedirectIfSignedOut();
+        InvokeAsync(StateHasChanged);
+    }
+
+    // strony w tym układzie widzi tylko zalogowany użytkownik
+    private void RedirectIfSignedOut()
+    {
+        if (!Session.IsLoggedIn)
+            Navigation.NavigateTo("login");
+    }
+
+    public void Dispose()
+    {
+        Session.Changed -= OnSessionChanged;
+    }
+}
