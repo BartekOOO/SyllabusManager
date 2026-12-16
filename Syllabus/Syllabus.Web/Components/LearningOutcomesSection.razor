@@ -1,0 +1,282 @@
+@using Syllabus.Web.Enums
+@using Syllabus.Web.Helpers
+@using Syllabus.Web.Requests
+@using Syllabus.Web.Responses
+@inject ApiClient Api
+
+<div class="card mb-3">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h5 mb-0">Efekty uczenia siê</h2>
+            @if (!_showForm)
+            {
+                <button type="button" class="btn btn-primary btn-sm" @onclick="StartAdd">Dodaj efekt</button>
+            }
+        </div>
+
+        @if (_error is not null)
+        {
+            <div class="alert alert-danger">
+                <div>@_error</div>
+                <button type="button" class="btn btn-outline-danger btn-sm mt-2" @onclick="LoadAsync">Spróbuj ponownie</button>
+            </div>
+        }
+        else if (_outcomes is null)
+        {
+            <p class="text-muted mb-0">£adowanie...</p>
+        }
+        else
+        {
+            @if (_showForm)
+            {
+                <div class="border rounded p-3 mb-3">
+                    <h3 class="h6 mb-3">@(_editingId is null ? "Nowy efekt uczenia siê" : "Edycja efektu uczenia siê")</h3>
+
+                    @if (_formError is not null)
+                    {
+                        <div class="alert alert-danger">@_formError</div>
+                    }
+
+                    <EditForm Model="_form" OnValidSubmit="SaveAsync">
+                        <DataAnnotationsValidator />
+                        <ValidationSummary />
+
+                        <div class="row g-3">
+                            <div class="col-md-3">
+                                <label class="form-label" for="outcomeSymbol">Symbol</label>
+                                <InputText id="outcomeSymbol" class="form-control" placeholder="np. W01" @bind-Value="_form.Symbol" />
+                            </div>
+
+                            <div class="col-md-4">
+                                <label class="form-label" for="outcomeCategory">Kategoria</label>
+                                <InputSelect id="outcomeCategory" class="form-select" @bind-Value="_form.Category">
+                                    @foreach (LearningOutcomeCategory category in Enum.GetValues<LearningOutcomeCategory>())
+                                    {
+                                        <option value="@category">@EnumLabels.Label(category)</option>
+                                    }
+                                </InputSelect>
+                            </div>
+
+                            <div class="col-md-5">
+                                <label class="form-label" for="outcomeCodes">Kody efektów kierunkowych</label>
+                                <InputText id="outcomeCodes" class="form-control" placeholder="np. K_W01, K_W02" @bind-Value="_form.ProgramOutcomeCodes" />
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label" for="outcomeDescription">Treœæ efektu</label>
+                                <InputTextArea id="outcomeDescription" class="form-control" rows="2" @bind-Value="_form.Description" />
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label" for="outcomeVerification">Sposób weryfikacji</label>
+                                <InputText id="outcomeVerification" class="form-control" placeholder="np. kolokwium, projekt" @bind-Value="_form.VerificationMethod" />
+                            </div>
+                        </div>
+
+                        <div class="d-flex gap-2 mt-3">
+                            <button type="submit" class="btn btn-primary btn-sm" disabled="@_isSaving">
+                                @(_isSaving ? "Zapisywanie..." : "Zapisz")
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@_isSaving" @onclick="CancelForm">Anuluj</button>
+                        </div>
+                    </EditForm>
+                </div>
+            }
+
+            @if (_outcomes.Count == 0)
+            {
+                <p class="text-muted mb-0">Ten sylabus nie ma jeszcze efektów uczenia siê.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>Symbol</th>
+                                <th>Kategoria</th>
+                                <th>Treœæ</th>
+                                <th>Kody kierunkowe</th>
+                                <th>Weryfikacja</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (LearningOutcomeResponse outcome in _outcomes)
+                            {
+                                <tr>
+                                    <td class="fw-semibold">@outcome.Symbol</td>
+                                    <td>@EnumLabels.Label(outcome.Category)</td>
+                                    <td>@outcome.Description</td>
+                                    <td>@outcome.ProgramOutcomeCodes</td>
+                                    <td>@outcome.VerificationMethod</td>
+                                    <td class="text-nowrap text-end">
+                                        <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => StartEdit(outcome)">Edytuj</button>
+                                        <button type="button" class="btn btn-outline-danger btn-sm" @onclick="() => AskDelete(outcome)">Usuñ</button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        }
+    </div>
+</div>
+
+<ConfirmDialog Visible="_outcomeToDelete is not null"
+               Title="Usuwanie efektu uczenia siê"
+               Message="@($"Czy na pewno usun¹æ efekt {_outcomeToDelete?.Symbol}?")"
+               IsBusy="_isDeleting"
+               OnConfirm="DeleteAsync"
+               OnCancel="CancelDelete" />
+
+@code {
+    [Parameter]
+    public int SyllabusId { get; set; }
+
+    private List<LearningOutcomeResponse>? _outcomes;
+    private CreateLearningOutcomeRequest _form = new();
+    private LearningOutcomeResponse? _outcomeToDelete;
+    private int? _editingId;
+    private bool _showForm;
+    private bool _isSaving;
+    private bool _isDeleting;
+    private string? _error;
+    private string? _formError;
+    private int _loadedForSyllabusId;
+
+    // ³aduje dane przy pierwszym wejœciu i przy zmianie sylabusa
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedForSyllabusId == SyllabusId)
+            return;
+
+        _loadedForSyllabusId = SyllabusId;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+
+        try
+        {
+            List<LearningOutcomeResponse> all = await Api.GetAsync<List<LearningOutcomeResponse>>("api/learning-outcomes") ?? [];
+
+            _outcomes = all
+                .Where(item => item.SyllabusId == SyllabusId)
+                .OrderBy(item => item.Category)
+                .ThenBy(item => item.Symbol)
+                .ToList();
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private void StartAdd()
+    {
+        _editingId = null;
+        _formError = null;
+        _form = new CreateLearningOutcomeRequest { SyllabusId = SyllabusId };
+        _showForm = true;
+    }
+
+    private void StartEdit(LearningOutcomeResponse outcome)
+    {
+        _editingId = outcome.Id;
+        _formError = null;
+        _form = new CreateLearningOutcomeRequest
+        {
+            SyllabusId = SyllabusId,
+            Symbol = outcome.Symbol,
+            Category = outcome.Category,
+            Description = outcome.Description,
+            ProgramOutcomeCodes = outcome.ProgramOutcomeCodes,
+            VerificationMethod = outcome.VerificationMethod
+        };
+        _showForm = true;
+    }
+
+    private void CancelForm()
+    {
+        _showForm = false;
+        _editingId = null;
+    }
+
+    private async Task SaveAsync()
+    {
+        _isSaving = true;
+        _formError = null;
+
+        try
+        {
+            if (_editingId is null)
+            {
+                await Api.PostAsync<LearningOutcomeResponse>("api/learning-outcomes", _form);
+            }
+            else
+            {
+                var update = new UpdateLearningOutcomeRequest
+                {
+                    SyllabusId = SyllabusId,
+                    Symbol = _form.Symbol,
+                    Category = _form.Category,
+                    Description = _form.Description,
+                    ProgramOutcomeCodes = _form.ProgramOutcomeCodes,
+                    VerificationMethod = _form.VerificationMethod
+                };
+
+                await Api.PutAsync<LearningOutcomeResponse>($"api/learning-outcomes/{_editingId}", update);
+            }
+
+            _showForm = false;
+            _editingId = null;
+            await LoadAsync();
+        }
+        catch (ApiException ex)
+        {
+            _formError = ex.Message;
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private void AskDelete(LearningOutcomeResponse outcome)
+    {
+        _outcomeToDelete = outcome;
+    }
+
+    private void CancelDelete()
+    {
+        _outcomeToDelete = null;
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (_outcomeToDelete is null)
+            return;
+
+        _isDeleting = true;
+
+        try
+        {
+            await Api.DeleteAsync($"api/learning-outcomes/{_outcomeToDelete.Id}");
+            _outcomeToDelete = null;
+            await LoadAsync();
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+            _outcomeToDelete = null;
+        }
+        finally
+        {
+            _isDeleting = false;
+        }
+    }
+}
