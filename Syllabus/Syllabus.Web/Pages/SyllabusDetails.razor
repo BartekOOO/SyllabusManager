@@ -1,0 +1,190 @@
+@page "/syllabuses/{Id:int}"
+@using Syllabus.Web.Components
+@using Syllabus.Web.Enums
+@using Syllabus.Web.Helpers
+@using Syllabus.Web.Responses
+@inject ApiClient Api
+@inject NavigationManager Navigation
+
+<PageTitle>Szczegó³y sylabusa</PageTitle>
+
+<div class="mb-3">
+    <a href="syllabuses">&larr; Wróæ do listy sylabusów</a>
+</div>
+
+@if (_error is not null)
+{
+    <div class="alert alert-danger">
+        <div>@_error</div>
+        <button type="button" class="btn btn-outline-danger btn-sm mt-2" @onclick="LoadAsync">Spróbuj ponownie</button>
+    </div>
+}
+else if (_syllabus is null)
+{
+    <p class="text-muted">£adowanie...</p>
+}
+else
+{
+    @if (_deleteError is not null)
+    {
+        <div class="alert alert-danger">@_deleteError</div>
+    }
+
+    <div class="page-header">
+        <div>
+            <h1>@_subject?.NamePl</h1>
+            <p class="page-subtitle">@_subject?.NameEn</p>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+            <span class="status-badge status-@_syllabus.Status.ToLower()">
+                @(EnumLabels.Label<SyllabusStatus>(_syllabus.Status))
+            </span>
+            <button type="button" class="btn btn-outline-danger" @onclick="AskDelete">Usuñ sylabus</button>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <h2 class="h5 mb-3">Dane podstawowe</h2>
+
+            <dl class="row mb-0">
+                <dt class="col-sm-4">Kod przedmiotu</dt>
+                <dd class="col-sm-8">@_subject?.Code</dd>
+
+                <dt class="col-sm-4">Kierunek</dt>
+                <dd class="col-sm-8">@_fieldOfStudy?.Name</dd>
+
+                <dt class="col-sm-4">Jednostka organizacyjna</dt>
+                <dd class="col-sm-8">@_syllabus.OrganizationalUnit</dd>
+
+                <dt class="col-sm-4">Poziom studiów</dt>
+                <dd class="col-sm-8">@(EnumLabels.Label<DegreeLevel>(_syllabus.DegreeLevel))</dd>
+
+                <dt class="col-sm-4">Profil studiów</dt>
+                <dd class="col-sm-8">@(EnumLabels.Label<StudyProfile>(_syllabus.StudyProfile))</dd>
+
+                <dt class="col-sm-4">Rok akademicki</dt>
+                <dd class="col-sm-8">@_syllabus.AcademicYear</dd>
+
+                <dt class="col-sm-4">Semestr</dt>
+                <dd class="col-sm-8">@_syllabus.Semester</dd>
+
+                <dt class="col-sm-4">Punkty ECTS</dt>
+                <dd class="col-sm-8">@_syllabus.EctsCredits.ToString("0.##")</dd>
+
+                <dt class="col-sm-4">Jêzyk zajêæ</dt>
+                <dd class="col-sm-8">@_syllabus.TeachingLanguage</dd>
+
+                <dt class="col-sm-4">Rodzaj przedmiotu</dt>
+                <dd class="col-sm-8">@(_syllabus.IsElective ? "Do wyboru" : "Obowi¹zkowy")</dd>
+            </dl>
+        </div>
+    </div>
+
+    <ConfirmDialog Visible="_showDeleteDialog"
+                   Title="Usuwanie sylabusa"
+                   Message="Czy na pewno usun¹æ ten sylabus razem z jego efektami uczenia siê, zajêciami i nak³adem pracy? Tej operacji nie mo¿na cofn¹æ."
+                   ConfirmText="Usuñ sylabus"
+                   IsBusy="_isDeleting"
+                   OnConfirm="DeleteAsync"
+                   OnCancel="CancelDelete" />
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private CreateSyllabusResponse? _syllabus;
+    private SubjectResponse? _subject;
+    private FieldOfStudyResponse? _fieldOfStudy;
+    private string? _error;
+    private string? _deleteError;
+    private bool _showDeleteDialog;
+    private bool _isDeleting;
+
+    // odpala siê te¿ przy zmianie Id w adresie, nie tylko przy pierwszym wejœciu
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+        _syllabus = null;
+
+        try
+        {
+            CreateSyllabusResponse? syllabus = await Api.GetAsync<CreateSyllabusResponse>($"api/syllabuses/{Id}");
+
+            if (syllabus is null)
+            {
+                _error = "Nie znaleziono sylabusa.";
+                return;
+            }
+
+            var subjects = Api.GetAsync<List<SubjectResponse>>("api/subjects/get-subjects");
+            var fieldsOfStudy = Api.GetAsync<List<FieldOfStudyResponse>>("api/fields-of-study");
+
+            await Task.WhenAll(subjects, fieldsOfStudy);
+
+            _subject = (await subjects ?? []).FirstOrDefault(item => item.Id == syllabus.SubjectId);
+            _fieldOfStudy = (await fieldsOfStudy ?? []).FirstOrDefault(item => item.Id == syllabus.FieldOfStudyId);
+            _syllabus = syllabus;
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private void AskDelete()
+    {
+        _deleteError = null;
+        _showDeleteDialog = true;
+    }
+
+    private void CancelDelete()
+    {
+        _showDeleteDialog = false;
+    }
+
+    // API nie pozwala usun¹æ sylabusa z powi¹zanymi danymi, wiêc najpierw kasujemy dane podrzêdne
+    private async Task DeleteAsync()
+    {
+        _isDeleting = true;
+        _deleteError = null;
+
+        try
+        {
+            var outcomes = Api.GetAsync<List<LearningOutcomeResponse>>("api/learning-outcomes");
+            var classes = Api.GetAsync<List<SyllabusClassResponse>>("api/syllabus-classes");
+            var workloads = Api.GetAsync<List<SyllabusWorkloadResponse>>("api/syllabus-workloads");
+
+            await Task.WhenAll(outcomes, classes, workloads);
+
+            foreach (var item in (await outcomes ?? []).Where(item => item.SyllabusId == Id))
+                await Api.DeleteAsync($"api/learning-outcomes/{item.Id}");
+
+            foreach (var item in (await classes ?? []).Where(item => item.SyllabusId == Id))
+                await Api.DeleteAsync($"api/syllabus-classes/{item.Id}");
+
+            foreach (var item in (await workloads ?? []).Where(item => item.SyllabusId == Id))
+                await Api.DeleteAsync($"api/syllabus-workloads/{item.Id}");
+
+            await Api.DeleteAsync($"api/syllabuses/{Id}");
+
+            Navigation.NavigateTo("syllabuses");
+        }
+        catch (ApiException ex)
+        {
+            _deleteError = ex.Message;
+            _showDeleteDialog = false;
+        }
+        finally
+        {
+            _isDeleting = false;
+        }
+    }
+}

@@ -1,0 +1,43 @@
+@if (Visible)
+{
+    <div class="modal-backdrop fade show"></div>
+
+    <div class="modal d-block" tabindex="-1" role="dialog">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">@Title</h5>
+                </div>
+
+                <div class="modal-body">
+                    <p class="mb-0">@Message</p>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" disabled="@IsBusy" @onclick="OnCancel">
+                        Anuluj
+                    </button>
+                    <button type="button" class="btn btn-danger" disabled="@IsBusy" @onclick="OnConfirm">
+                        @(IsBusy ? "Usuwanie..." : ConfirmText)
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+
+    [Parameter] public string Title { get; set; } = "Potwierdzenie";
+
+    [Parameter] public string Message { get; set; } = "Czy na pewno chcesz kontynuowaæ?";
+
+    [Parameter] public string ConfirmText { get; set; } = "Usuñ";
+
+    [Parameter] public bool IsBusy { get; set; }
+
+    [Parameter] public EventCallback OnConfirm { get; set; }
+
+    [Parameter] public EventCallback OnCancel { get; set; }
+}
