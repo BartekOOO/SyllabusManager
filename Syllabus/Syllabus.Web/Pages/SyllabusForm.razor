@@ -1,0 +1,244 @@
+@page "/syllabuses/new"
+@using Syllabus.Web.Enums
+@using Syllabus.Web.Helpers
+@using Syllabus.Web.Requests
+@using Syllabus.Web.Responses
+@inject ApiClient Api
+@inject NavigationManager Navigation
+
+<PageTitle>Nowy sylabus</PageTitle>
+
+<div class="mb-3">
+    <a href="syllabuses">&larr; Wróæ do listy sylabusów</a>
+</div>
+
+<div class="page-header">
+    <div>
+        <h1>Nowy sylabus</h1>
+        <p class="page-subtitle">Wype³nij dane. Sylabus zostanie zapisany jako wersja robocza.</p>
+    </div>
+</div>
+
+@if (_loadError is not null)
+{
+    <div class="alert alert-danger">
+        <div>@_loadError</div>
+        <button type="button" class="btn btn-outline-danger btn-sm mt-2" @onclick="LoadAsync">Spróbuj ponownie</button>
+    </div>
+}
+else if (!_loaded)
+{
+    <p class="text-muted">£adowanie...</p>
+}
+else
+{
+    @if (_saveError is not null)
+    {
+        <div class="alert alert-danger">@_saveError</div>
+    }
+
+    <EditForm Model="_request" OnValidSubmit="SubmitAsync">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <div class="card mb-3">
+            <div class="card-body">
+                <h2 class="h5 mb-3">Dane podstawowe</h2>
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label" for="subject">Przedmiot</label>
+                        <InputSelect id="subject" class="form-select" @bind-Value="_request.SubjectId">
+                            <option value="0">Wybierz przedmiot...</option>
+                            @foreach (SubjectResponse subject in _subjects)
+                            {
+                                <option value="@subject.Id">@subject.Code - @subject.NamePl</option>
+                            }
+                        </InputSelect>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label" for="fieldOfStudy">Kierunek</label>
+                        <InputSelect id="fieldOfStudy" class="form-select" @bind-Value="_request.FieldOfStudyId">
+                            <option value="0">Wybierz kierunek...</option>
+                            @foreach (FieldOfStudyResponse field in _fieldsOfStudy)
+                            {
+                                <option value="@field.Id">@field.Name</option>
+                            }
+                        </InputSelect>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label" for="unit">Jednostka organizacyjna</label>
+                        <InputText id="unit" class="form-control" @bind-Value="_request.OrganizationalUnit" />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label" for="language">Jêzyk zajêæ</label>
+                        <InputText id="language" class="form-control" @bind-Value="_request.TeachingLanguage" />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label" for="degreeLevel">Poziom studiów</label>
+                        <InputSelect id="degreeLevel" class="form-select" @bind-Value="_request.DegreeLevel">
+                            @foreach (DegreeLevel level in Enum.GetValues<DegreeLevel>())
+                            {
+                                <option value="@level">@EnumLabels.Label(level)</option>
+                            }
+                        </InputSelect>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label" for="studyProfile">Profil studiów</label>
+                        <InputSelect id="studyProfile" class="form-select" @bind-Value="_request.StudyProfile">
+                            @foreach (StudyProfile profile in Enum.GetValues<StudyProfile>())
+                            {
+                                <option value="@profile">@EnumLabels.Label(profile)</option>
+                            }
+                        </InputSelect>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label" for="academicYear">Rok akademicki</label>
+                        <InputText id="academicYear" class="form-control" placeholder="2026/2027" @bind-Value="_request.AcademicYear" />
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label" for="semester">Semestr</label>
+                        <InputNumber id="semester" class="form-control" @bind-Value="_request.Semester" />
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label" for="ects">Punkty ECTS</label>
+                        <InputNumber id="ects" class="form-control" step="0.5" @bind-Value="_request.EctsCredits" />
+                    </div>
+
+                    <div class="col-12">
+                        <div class="form-check">
+                            <InputCheckbox id="elective" class="form-check-input" @bind-Value="_request.IsElective" />
+                            <label class="form-check-label" for="elective">Przedmiot do wyboru</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-body">
+                <h2 class="h5 mb-3">Opis przedmiotu</h2>
+
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label class="form-label" for="instructors">Prowadz¹cy</label>
+                        <InputTextArea id="instructors" class="form-control" rows="2" @bind-Value="_request.InstructorsDescription" />
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label" for="objectives">Cele przedmiotu</label>
+                        <InputTextArea id="objectives" class="form-control" rows="3" @bind-Value="_request.Objectives" />
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label" for="prerequisites">Wymagania wstêpne</label>
+                        <InputTextArea id="prerequisites" class="form-control" rows="2" @bind-Value="_request.Prerequisites" />
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label" for="methods">Metody dydaktyczne</label>
+                        <InputTextArea id="methods" class="form-control" rows="3" @bind-Value="_request.TeachingMethods" />
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label" for="assessment">Zasady oceniania</label>
+                        <InputTextArea id="assessment" class="form-control" rows="3" @bind-Value="_request.AssessmentRules" />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label" for="basicLiterature">Literatura podstawowa</label>
+                        <InputTextArea id="basicLiterature" class="form-control" rows="4" @bind-Value="_request.BasicLiterature" />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label" for="additionalLiterature">Literatura uzupe³niaj¹ca</label>
+                        <InputTextArea id="additionalLiterature" class="form-control" rows="4" @bind-Value="_request.AdditionalLiterature" />
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label" for="remarks">Uwagi</label>
+                        <InputTextArea id="remarks" class="form-control" rows="2" @bind-Value="_request.Remarks" />
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex gap-2 mb-4">
+            <button type="submit" class="btn btn-primary" disabled="@_isSaving">
+                @(_isSaving ? "Zapisywanie..." : "Zapisz sylabus")
+            </button>
+            <a class="btn btn-outline-secondary" href="syllabuses">Anuluj</a>
+        </div>
+    </EditForm>
+}
+
+@code {
+    private readonly CreateSyllabusRequest _request = new()
+    {
+        TeachingLanguage = "polski",
+        Semester = 1
+    };
+
+    private List<SubjectResponse> _subjects = [];
+    private List<FieldOfStudyResponse> _fieldsOfStudy = [];
+    private bool _loaded;
+    private bool _isSaving;
+    private string? _loadError;
+    private string? _saveError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loadError = null;
+
+        try
+        {
+            var subjects = Api.GetAsync<List<SubjectResponse>>("api/subjects/get-subjects");
+            var fieldsOfStudy = Api.GetAsync<List<FieldOfStudyResponse>>("api/fields-of-study");
+
+            await Task.WhenAll(subjects, fieldsOfStudy);
+
+            _subjects = await subjects ?? [];
+            _fieldsOfStudy = await fieldsOfStudy ?? [];
+            _loaded = true;
+        }
+        catch (ApiException ex)
+        {
+            _loadError = ex.Message;
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        _isSaving = true;
+        _saveError = null;
+
+        try
+        {
+            CreateSyllabusResponse? created =
+                await Api.PostAsync<CreateSyllabusResponse>("api/syllabuses/create-syllabus", _request);
+
+            Navigation.NavigateTo(created is null ? "syllabuses" : $"syllabuses/{created.Id}");
+        }
+        catch (ApiException ex)
+        {
+            _saveError = ex.Message;
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+}
