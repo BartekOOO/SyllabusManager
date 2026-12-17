@@ -1,0 +1,585 @@
+@using Syllabus.Web.Enums
+@using Syllabus.Web.Helpers
+@using Syllabus.Web.Requests
+@using Syllabus.Web.Responses
+@inject ApiClient Api
+
+@if (_error is not null)
+{
+    <div class="alert alert-danger">
+        <div>@_error</div>
+        <button type="button" class="btn btn-outline-danger btn-sm mt-2" @onclick="LoadAsync">Spróbuj ponownie</button>
+    </div>
+}
+else if (_classes is null || _workloads is null)
+{
+    <p class="text-muted">£adowanie zajêæ i nak³adu pracy...</p>
+}
+else
+{
+    <div class="card mb-3">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="h5 mb-0">Zajêcia</h2>
+                @if (!_showClassForm)
+                {
+                    <button type="button" class="btn btn-primary btn-sm" @onclick="StartAddClass">Dodaj zajêcia</button>
+                }
+            </div>
+
+            @if (_showClassForm)
+            {
+                <div class="border rounded p-3 mb-3">
+                    <h3 class="h6 mb-3">@(_editingClassId is null ? "Nowe zajêcia" : "Edycja zajêæ")</h3>
+
+                    @if (_classFormError is not null)
+                    {
+                        <div class="alert alert-danger">@_classFormError</div>
+                    }
+
+                    <EditForm Model="_classForm" OnValidSubmit="SaveClassAsync">
+                        <DataAnnotationsValidator />
+                        <ValidationSummary />
+
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="form-label" for="classType">Rodzaj zajêæ</label>
+                                <InputSelect id="classType" class="form-select" @bind-Value="_classForm.ClassType">
+                                    @foreach (ClassType type in Enum.GetValues<ClassType>())
+                                    {
+                                        <option value="@type">@EnumLabels.Label(type)</option>
+                                    }
+                                </InputSelect>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label class="form-label" for="classMode">Forma studiów</label>
+                                <InputSelect id="classMode" class="form-select" @bind-Value="_classForm.StudyMode">
+                                    @foreach (StudyMode mode in Enum.GetValues<StudyMode>())
+                                    {
+                                        <option value="@mode">@EnumLabels.Label(mode)</option>
+                                    }
+                                </InputSelect>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label class="form-label" for="classHours">Liczba godzin</label>
+                                <InputNumber id="classHours" class="form-control" @bind-Value="_classForm.Hours" />
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label" for="classTopics">Tematy zajêæ</label>
+                                <InputTextArea id="classTopics" class="form-control" rows="2" @bind-Value="_classForm.Topics" />
+                            </div>
+                        </div>
+
+                        <div class="d-flex gap-2 mt-3">
+                            <button type="submit" class="btn btn-primary btn-sm" disabled="@_isSaving">
+                                @(_isSaving ? "Zapisywanie..." : "Zapisz")
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@_isSaving" @onclick="CancelClassForm">Anuluj</button>
+                        </div>
+                    </EditForm>
+                </div>
+            }
+
+            @if (_classes.Count == 0)
+            {
+                <p class="text-muted mb-0">Ten sylabus nie ma jeszcze zajêæ.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>Rodzaj</th>
+                                <th>Forma</th>
+                                <th>Godziny</th>
+                                <th>Tematy</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (SyllabusClassResponse item in _classes)
+                            {
+                                <tr>
+                                    <td class="fw-semibold">@EnumLabels.Label(item.ClassType)</td>
+                                    <td>@EnumLabels.Label(item.StudyMode)</td>
+                                    <td>@item.Hours</td>
+                                    <td>@item.Topics</td>
+                                    <td class="text-nowrap text-end">
+                                        <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => StartEditClass(item)">Edytuj</button>
+                                        <button type="button" class="btn btn-outline-danger btn-sm" @onclick="() => _classToDelete = item">Usuñ</button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="h5 mb-0">Nak³ad pracy studenta</h2>
+                @if (!_showWorkloadForm)
+                {
+                    <button type="button" class="btn btn-primary btn-sm" @onclick="StartAddWorkload">Dodaj pozycjê</button>
+                }
+            </div>
+
+            @if (_showWorkloadForm)
+            {
+                <div class="border rounded p-3 mb-3">
+                    <h3 class="h6 mb-3">@(_editingWorkloadId is null ? "Nowa pozycja nak³adu pracy" : "Edycja pozycji nak³adu pracy")</h3>
+
+                    @if (_workloadFormError is not null)
+                    {
+                        <div class="alert alert-danger">@_workloadFormError</div>
+                    }
+
+                    <EditForm Model="_workloadForm" OnValidSubmit="SaveWorkloadAsync">
+                        <DataAnnotationsValidator />
+                        <ValidationSummary />
+
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="form-label" for="workloadMode">Forma studiów</label>
+                                <InputSelect id="workloadMode" class="form-select" @bind-Value="_workloadForm.StudyMode">
+                                    @foreach (StudyMode mode in Enum.GetValues<StudyMode>())
+                                    {
+                                        <option value="@mode">@EnumLabels.Label(mode)</option>
+                                    }
+                                </InputSelect>
+                            </div>
+
+                            <div class="col-md-5">
+                                <label class="form-label" for="workloadActivity">Aktywnoœæ</label>
+                                <InputText id="workloadActivity" class="form-control" placeholder="np. Udzia³ w wyk³adach" @bind-Value="_workloadForm.Activity" />
+                            </div>
+
+                            <div class="col-md-3">
+                                <label class="form-label" for="workloadHours">Liczba godzin</label>
+                                <InputNumber id="workloadHours" class="form-control" @bind-Value="_workloadForm.Hours" />
+                            </div>
+                        </div>
+
+                        <div class="d-flex gap-2 mt-3">
+                            <button type="submit" class="btn btn-primary btn-sm" disabled="@_isSaving">
+                                @(_isSaving ? "Zapisywanie..." : "Zapisz")
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@_isSaving" @onclick="CancelWorkloadForm">Anuluj</button>
+                        </div>
+                    </EditForm>
+                </div>
+            }
+
+            @if (_workloads.Count == 0)
+            {
+                <p class="text-muted mb-0">Ten sylabus nie ma jeszcze pozycji nak³adu pracy.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>Forma</th>
+                                <th>Aktywnoœæ</th>
+                                <th>Godziny</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (SyllabusWorkloadResponse item in _workloads)
+                            {
+                                <tr>
+                                    <td>@EnumLabels.Label(item.StudyMode)</td>
+                                    <td class="fw-semibold">@item.Activity</td>
+                                    <td>@item.Hours</td>
+                                    <td class="text-nowrap text-end">
+                                        <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => StartEditWorkload(item)">Edytuj</button>
+                                        <button type="button" class="btn btn-outline-danger btn-sm" @onclick="() => _workloadToDelete = item">Usuñ</button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <h2 class="h5 mb-3">Podsumowanie godzin</h2>
+
+            @if (_classes.Count == 0 && _workloads.Count == 0)
+            {
+                <p class="text-muted mb-0">Dodaj zajêcia lub nak³ad pracy, ¿eby zobaczyæ sumy godzin.</p>
+            }
+            else
+            {
+                <div class="table-responsive mb-2">
+                    <table class="table mb-0">
+                        <thead>
+                            <tr>
+                                <th>Forma studiów</th>
+                                <th>Godziny zajêæ</th>
+                                <th>Nak³ad pracy studenta</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (StudyMode mode in Enum.GetValues<StudyMode>())
+                            {
+                                <tr>
+                                    <td>@EnumLabels.Label(mode)</td>
+                                    <td>@ClassHours(mode)</td>
+                                    <td>@WorkloadHours(mode)</td>
+                                </tr>
+                            }
+                            <tr class="fw-semibold">
+                                <td>Razem</td>
+                                <td>@_classes.Sum(item => item.Hours)</td>
+                                <td>@_workloads.Sum(item => item.Hours)</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                @foreach (string warning in GetWarnings())
+                {
+                    <div class="alert alert-warning mt-3 mb-0">@warning</div>
+                }
+            }
+        </div>
+    </div>
+}
+
+<ConfirmDialog Visible="_classToDelete is not null"
+               Title="Usuwanie zajêæ"
+               Message="@($"Czy na pewno usun¹æ zajêcia: {(_classToDelete is null ? "" : EnumLabels.Label(_classToDelete.ClassType))}?")"
+               IsBusy="_isDeleting"
+               OnConfirm="DeleteClassAsync"
+               OnCancel="CancelDeleteClass" />
+
+<ConfirmDialog Visible="_workloadToDelete is not null"
+               Title="Usuwanie pozycji nak³adu pracy"
+               Message="@($"Czy na pewno usun¹æ pozycjê: {_workloadToDelete?.Activity}?")"
+               IsBusy="_isDeleting"
+               OnConfirm="DeleteWorkloadAsync"
+               OnCancel="CancelDeleteWorkload" />
+
+@code {
+    // przelicznik: ile godzin pracy studenta przypada na 1 punkt ECTS (tu zmieniasz wide³ki)
+    private const int MinHoursPerEcts = 25;
+    private const int MaxHoursPerEcts = 30;
+
+    [Parameter]
+    public int SyllabusId { get; set; }
+
+    [Parameter]
+    public decimal EctsCredits { get; set; }
+
+    private List<SyllabusClassResponse>? _classes;
+    private List<SyllabusWorkloadResponse>? _workloads;
+
+    private CreateSyllabusClassRequest _classForm = new();
+    private CreateSyllabusWorkloadRequest _workloadForm = new();
+    private SyllabusClassResponse? _classToDelete;
+    private SyllabusWorkloadResponse? _workloadToDelete;
+
+    private int? _editingClassId;
+    private int? _editingWorkloadId;
+    private bool _showClassForm;
+    private bool _showWorkloadForm;
+    private bool _isSaving;
+    private bool _isDeleting;
+    private string? _error;
+    private string? _classFormError;
+    private string? _workloadFormError;
+    private int _loadedForSyllabusId;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedForSyllabusId == SyllabusId)
+            return;
+
+        _loadedForSyllabusId = SyllabusId;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+
+        try
+        {
+            var classes = Api.GetAsync<List<SyllabusClassResponse>>("api/syllabus-classes");
+            var workloads = Api.GetAsync<List<SyllabusWorkloadResponse>>("api/syllabus-workloads");
+
+            await Task.WhenAll(classes, workloads);
+
+            _classes = (await classes ?? [])
+                .Where(item => item.SyllabusId == SyllabusId)
+                .OrderBy(item => item.StudyMode)
+                .ThenBy(item => item.ClassType)
+                .ToList();
+
+            _workloads = (await workloads ?? [])
+                .Where(item => item.SyllabusId == SyllabusId)
+                .OrderBy(item => item.StudyMode)
+                .ThenBy(item => item.Activity)
+                .ToList();
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private int ClassHours(StudyMode mode)
+    {
+        return _classes!.Where(item => item.StudyMode == mode).Sum(item => item.Hours);
+    }
+
+    private int WorkloadHours(StudyMode mode)
+    {
+        return _workloads!.Where(item => item.StudyMode == mode).Sum(item => item.Hours);
+    }
+
+    // ostrze¿enia liczone osobno dla ka¿dej formy studiów
+    private List<string> GetWarnings()
+    {
+        var warnings = new List<string>();
+
+        foreach (StudyMode mode in Enum.GetValues<StudyMode>())
+        {
+            int classHours = ClassHours(mode);
+            int workloadHours = WorkloadHours(mode);
+            string name = EnumLabels.Label(mode);
+
+            if (classHours == 0 && workloadHours == 0)
+                continue;
+
+            if (workloadHours == 0)
+            {
+                warnings.Add($"{name}: s¹ godziny zajêæ, ale brak pozycji nak³adu pracy studenta.");
+                continue;
+            }
+
+            if (classHours > workloadHours)
+                warnings.Add($"{name}: godziny zajêæ ({classHours} h) s¹ wiêksze ni¿ ca³y nak³ad pracy ({workloadHours} h).");
+
+            decimal min = EctsCredits * MinHoursPerEcts;
+            decimal max = EctsCredits * MaxHoursPerEcts;
+
+            if (workloadHours < min || workloadHours > max)
+            {
+                warnings.Add($"{name}: nak³ad pracy to {workloadHours} h, a dla {EctsCredits:0.##} ECTS powinien wynosiæ "
+                    + $"{min:0.##}–{max:0.##} h ({MinHoursPerEcts}–{MaxHoursPerEcts} h na 1 ECTS).");
+            }
+        }
+
+        return warnings;
+    }
+
+    // ---------- zajêcia ----------
+
+    private void StartAddClass()
+    {
+        _editingClassId = null;
+        _classFormError = null;
+        _classForm = new CreateSyllabusClassRequest { SyllabusId = SyllabusId };
+        _showClassForm = true;
+    }
+
+    private void StartEditClass(SyllabusClassResponse item)
+    {
+        _editingClassId = item.Id;
+        _classFormError = null;
+        _classForm = new CreateSyllabusClassRequest
+        {
+            SyllabusId = SyllabusId,
+            ClassType = item.ClassType,
+            StudyMode = item.StudyMode,
+            Hours = item.Hours,
+            Topics = item.Topics
+        };
+        _showClassForm = true;
+    }
+
+    private void CancelClassForm()
+    {
+        _showClassForm = false;
+        _editingClassId = null;
+    }
+
+    private async Task SaveClassAsync()
+    {
+        _isSaving = true;
+        _classFormError = null;
+
+        try
+        {
+            if (_editingClassId is null)
+            {
+                await Api.PostAsync<SyllabusClassResponse>("api/syllabus-classes", _classForm);
+            }
+            else
+            {
+                var update = new UpdateSyllabusClassRequest
+                {
+                    SyllabusId = SyllabusId,
+                    ClassType = _classForm.ClassType,
+                    StudyMode = _classForm.StudyMode,
+                    Hours = _classForm.Hours,
+                    Topics = _classForm.Topics
+                };
+
+                await Api.PutAsync<SyllabusClassResponse>($"api/syllabus-classes/{_editingClassId}", update);
+            }
+
+            _showClassForm = false;
+            _editingClassId = null;
+            await LoadAsync();
+        }
+        catch (ApiException ex)
+        {
+            _classFormError = ex.Message;
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private void CancelDeleteClass()
+    {
+        _classToDelete = null;
+    }
+
+    private async Task DeleteClassAsync()
+    {
+        if (_classToDelete is null)
+            return;
+
+        _isDeleting = true;
+
+        try
+        {
+            await Api.DeleteAsync($"api/syllabus-classes/{_classToDelete.Id}");
+            _classToDelete = null;
+            await LoadAsync();
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+            _classToDelete = null;
+        }
+        finally
+        {
+            _isDeleting = false;
+        }
+    }
+
+    // ---------- nak³ad pracy ----------
+
+    private void StartAddWorkload()
+    {
+        _editingWorkloadId = null;
+        _workloadFormError = null;
+        _workloadForm = new CreateSyllabusWorkloadRequest { SyllabusId = SyllabusId };
+        _showWorkloadForm = true;
+    }
+
+    private void StartEditWorkload(SyllabusWorkloadResponse item)
+    {
+        _editingWorkloadId = item.Id;
+        _workloadFormError = null;
+        _workloadForm = new CreateSyllabusWorkloadRequest
+        {
+            SyllabusId = SyllabusId,
+            StudyMode = item.StudyMode,
+            Activity = item.Activity,
+            Hours = item.Hours
+        };
+        _showWorkloadForm = true;
+    }
+
+    private void CancelWorkloadForm()
+    {
+        _showWorkloadForm = false;
+        _editingWorkloadId = null;
+    }
+
+    private async Task SaveWorkloadAsync()
+    {
+        _isSaving = true;
+        _workloadFormError = null;
+
+        try
+        {
+            if (_editingWorkloadId is null)
+            {
+                await Api.PostAsync<SyllabusWorkloadResponse>("api/syllabus-workloads", _workloadForm);
+            }
+            else
+            {
+                var update = new UpdateSyllabusWorkloadRequest
+                {
+                    SyllabusId = SyllabusId,
+                    StudyMode = _workloadForm.StudyMode,
+                    Activity = _workloadForm.Activity,
+                    Hours = _workloadForm.Hours
+                };
+
+                await Api.PutAsync<SyllabusWorkloadResponse>($"api/syllabus-workloads/{_editingWorkloadId}", update);
+            }
+
+            _showWorkloadForm = false;
+            _editingWorkloadId = null;
+            await LoadAsync();
+        }
+        catch (ApiException ex)
+        {
+            _workloadFormError = ex.Message;
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private void CancelDeleteWorkload()
+    {
+        _workloadToDelete = null;
+    }
+
+    private async Task DeleteWorkloadAsync()
+    {
+        if (_workloadToDelete is null)
+            return;
+
+        _isDeleting = true;
+
+        try
+        {
+            await Api.DeleteAsync($"api/syllabus-workloads/{_workloadToDelete.Id}");
+            _workloadToDelete = null;
+            await LoadAsync();
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+            _workloadToDelete = null;
+        }
+        finally
+        {
+            _isDeleting = false;
+        }
+    }
+}
