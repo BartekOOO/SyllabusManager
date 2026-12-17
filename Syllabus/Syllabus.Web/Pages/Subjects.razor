@@ -1,0 +1,284 @@
+﻿@page "/subjects"
+@using Syllabus.Web.Components
+@using Syllabus.Web.Responses
+@inject ApiClient Api
+
+<PageTitle>Przedmioty</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1>Przedmioty</h1>
+        <p class="page-subtitle">Przedmioty, z których powstają sylabusy.</p>
+    </div>
+    <button type="button" class="btn btn-primary" @onclick="StartAdd">Dodaj przedmiot</button>
+</div>
+
+@if (_message is not null)
+{
+    <div class="alert alert-success">@_message</div>
+}
+
+@if (_actionError is not null)
+{
+    <div class="alert alert-danger">@_actionError</div>
+}
+
+@if (_formOpen)
+{
+    <div class="card mb-3">
+        <div class="card-body">
+            <h2 class="h5 mb-3">@(_editedId is null ? "Nowy przedmiot" : "Edycja przedmiotu")</h2>
+
+            <EditForm Model="_form" OnValidSubmit="SaveAsync">
+                <DataAnnotationsValidator />
+
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <label class="form-label" for="code">Kod</label>
+                        <InputText id="code" class="form-control" @bind-Value="_form.Code" />
+                        <ValidationMessage For="() => _form.Code" />
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label" for="namePl">Nazwa po polsku</label>
+                        <InputText id="namePl" class="form-control" @bind-Value="_form.NamePl" />
+                        <ValidationMessage For="() => _form.NamePl" />
+                    </div>
+
+                    <div class="col-md-5">
+                        <label class="form-label" for="nameEn">Nazwa po angielsku</label>
+                        <InputText id="nameEn" class="form-control" @bind-Value="_form.NameEn" />
+                        <ValidationMessage For="() => _form.NameEn" />
+                    </div>
+                </div>
+
+                <div class="d-flex gap-2 mt-3">
+                    <button type="submit" class="btn btn-primary" disabled="@_busy">
+                        @(_busy ? "Zapisywanie..." : "Zapisz")
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" @onclick="CancelForm">Anuluj</button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@if (_error is not null)
+{
+    <div class="alert alert-danger">
+        <div>@_error</div>
+        <button type="button" class="btn btn-outline-danger btn-sm mt-2" @onclick="LoadAsync">Spróbuj ponownie</button>
+    </div>
+}
+else if (_subjects is null)
+{
+    <p class="text-muted">Ładowanie...</p>
+}
+else
+{
+    List<SubjectResponse> results = GetResults();
+
+    <div class="row mb-3">
+        <div class="col-md-6">
+            <input class="form-control" placeholder="Szukaj po kodzie lub nazwie" @bind="_search" @bind:event="oninput" />
+        </div>
+    </div>
+
+    @if (results.Count == 0)
+    {
+        <div class="card">
+            <div class="empty-state">@(_subjects.Count == 0 ? "Brak przedmiotów. Dodaj pierwszy przyciskiem u góry." : "Brak wyników. Zmień wyszukiwaną frazę.")</div>
+        </div>
+    }
+    else
+    {
+        <div class="card table-card">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Kod</th>
+                            <th>Nazwa po polsku</th>
+                            <th>Nazwa po angielsku</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (SubjectResponse subject in results)
+                        {
+                            <tr>
+                                <td>@subject.Code</td>
+                                <td>@subject.NamePl</td>
+                                <td>@subject.NameEn</td>
+                                <td class="text-end text-nowrap">
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => StartEdit(subject)">Edytuj</button>
+                                    <button type="button" class="btn btn-outline-danger btn-sm" @onclick="() => AskDelete(subject)">Usuń</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+}
+
+<ConfirmDialog Visible="_subjectToDelete is not null"
+               Title="Usuwanie przedmiotu"
+               Message="@DeleteMessage"
+               ConfirmText="Usuń przedmiot"
+               IsBusy="_busy"
+               OnConfirm="DeleteAsync"
+               OnCancel="CancelDelete" />
+
+@code {
+    private List<SubjectResponse>? _subjects;
+    private CreateSubjectRequest _form = new();
+    private SubjectResponse? _subjectToDelete;
+    private int? _editedId;
+    private string _search = string.Empty;
+    private string? _error;
+    private string? _actionError;
+    private string? _message;
+    private bool _formOpen;
+    private bool _busy;
+
+    private string DeleteMessage =>
+        $"Czy na pewno usunąć przedmiot {_subjectToDelete?.Code} ({_subjectToDelete?.NamePl})? Tej operacji nie można cofnąć.";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+
+        try
+        {
+            _subjects = await Api.GetAsync<List<SubjectResponse>>("api/subjects/get-subjects") ?? [];
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private List<SubjectResponse> GetResults()
+    {
+        string search = _search.Trim();
+
+        return _subjects!
+            .Where(subject => search.Length == 0
+                || subject.Code.Contains(search, StringComparison.OrdinalIgnoreCase)
+                || subject.NamePl.Contains(search, StringComparison.OrdinalIgnoreCase)
+                || subject.NameEn.Contains(search, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(subject => subject.Code)
+            .ToList();
+    }
+
+    private void ClearMessages()
+    {
+        _message = null;
+        _actionError = null;
+    }
+
+    private void StartAdd()
+    {
+        ClearMessages();
+        _editedId = null;
+        _form = new CreateSubjectRequest();
+        _formOpen = true;
+    }
+
+    private void StartEdit(SubjectResponse subject)
+    {
+        ClearMessages();
+        _editedId = subject.Id;
+        _form = new CreateSubjectRequest
+        {
+            Code = subject.Code,
+            NamePl = subject.NamePl,
+            NameEn = subject.NameEn
+        };
+        _formOpen = true;
+    }
+
+    private void CancelForm()
+    {
+        _formOpen = false;
+    }
+
+    private async Task SaveAsync()
+    {
+        ClearMessages();
+        _busy = true;
+
+        try
+        {
+            if (_editedId is null)
+            {
+                await Api.PostAsync("api/subjects/create-subject", _form);
+                _message = "Dodano przedmiot.";
+            }
+            else
+            {
+                var update = new UpdateSubjectRequest
+                {
+                    Code = _form.Code,
+                    NamePl = _form.NamePl,
+                    NameEn = _form.NameEn
+                };
+
+                await Api.PutAsync<SubjectResponse>($"api/subjects/{_editedId}", update);
+                _message = "Zapisano zmiany.";
+            }
+
+            _formOpen = false;
+            await LoadAsync();
+        }
+        catch (ApiException ex)
+        {
+            _actionError = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void AskDelete(SubjectResponse subject)
+    {
+        ClearMessages();
+        _subjectToDelete = subject;
+    }
+
+    private void CancelDelete()
+    {
+        _subjectToDelete = null;
+    }
+
+    private async Task DeleteAsync()
+    {
+        _busy = true;
+
+        try
+        {
+            await Api.DeleteAsync($"api/subjects/{_subjectToDelete!.Id}");
+            _message = "Usunięto przedmiot.";
+        }
+        catch (ApiException ex)
+        {
+            _actionError = ex.Message;
+        }
+        finally
+        {
+            _subjectToDelete = null;
+            _busy = false;
+        }
+
+        // lista odświeża się też po błędzie, bo przedmiot mógł już zniknąć
+        await LoadAsync();
+    }
+}
