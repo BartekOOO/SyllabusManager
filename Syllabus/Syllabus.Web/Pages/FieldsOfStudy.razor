@@ -1,0 +1,256 @@
+﻿@page "/fields-of-study"
+@using Syllabus.Web.Components
+@using Syllabus.Web.Responses
+@inject ApiClient Api
+
+<PageTitle>Kierunki</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1>Kierunki</h1>
+        <p class="page-subtitle">Kierunki studiów wybierane przy tworzeniu sylabusa.</p>
+    </div>
+    <button type="button" class="btn btn-primary" @onclick="StartAdd">Dodaj kierunek</button>
+</div>
+
+@if (_message is not null)
+{
+    <div class="alert alert-success">@_message</div>
+}
+
+@if (_actionError is not null)
+{
+    <div class="alert alert-danger">@_actionError</div>
+}
+
+@if (_formOpen)
+{
+    <div class="card mb-3">
+        <div class="card-body">
+            <h2 class="h5 mb-3">@(_editedId is null ? "Nowy kierunek" : "Edycja kierunku")</h2>
+
+            <EditForm Model="_form" OnValidSubmit="SaveAsync">
+                <DataAnnotationsValidator />
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label" for="name">Nazwa kierunku</label>
+                        <InputText id="name" class="form-control" @bind-Value="_form.Name" />
+                        <ValidationMessage For="() => _form.Name" />
+                    </div>
+                </div>
+
+                <div class="d-flex gap-2 mt-3">
+                    <button type="submit" class="btn btn-primary" disabled="@_busy">
+                        @(_busy ? "Zapisywanie..." : "Zapisz")
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" @onclick="CancelForm">Anuluj</button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@if (_error is not null)
+{
+    <div class="alert alert-danger">
+        <div>@_error</div>
+        <button type="button" class="btn btn-outline-danger btn-sm mt-2" @onclick="LoadAsync">Spróbuj ponownie</button>
+    </div>
+}
+else if (_fieldsOfStudy is null)
+{
+    <p class="text-muted">Ładowanie...</p>
+}
+else
+{
+    List<FieldOfStudyResponse> results = GetResults();
+
+    <div class="row mb-3">
+        <div class="col-md-6">
+            <input class="form-control" placeholder="Szukaj po nazwie" @bind="_search" @bind:event="oninput" />
+        </div>
+    </div>
+
+    @if (results.Count == 0)
+    {
+        <div class="card">
+            <div class="empty-state">@(_fieldsOfStudy.Count == 0 ? "Brak kierunków. Dodaj pierwszy przyciskiem u góry." : "Brak wyników. Zmień wyszukiwaną frazę.")</div>
+        </div>
+    }
+    else
+    {
+        <div class="card table-card">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Nazwa</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (FieldOfStudyResponse fieldOfStudy in results)
+                        {
+                            <tr>
+                                <td>@fieldOfStudy.Name</td>
+                                <td class="text-end text-nowrap">
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => StartEdit(fieldOfStudy)">Edytuj</button>
+                                    <button type="button" class="btn btn-outline-danger btn-sm" @onclick="() => AskDelete(fieldOfStudy)">Usuń</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+}
+
+<ConfirmDialog Visible="_fieldToDelete is not null"
+               Title="Usuwanie kierunku"
+               Message="@DeleteMessage"
+               ConfirmText="Usuń kierunek"
+               IsBusy="_busy"
+               OnConfirm="DeleteAsync"
+               OnCancel="CancelDelete" />
+
+@code {
+    private List<FieldOfStudyResponse>? _fieldsOfStudy;
+    private CreateFieldOfStudyRequest _form = new();
+    private FieldOfStudyResponse? _fieldToDelete;
+    private int? _editedId;
+    private string _search = string.Empty;
+    private string? _error;
+    private string? _actionError;
+    private string? _message;
+    private bool _formOpen;
+    private bool _busy;
+
+    private string DeleteMessage =>
+        $"Czy na pewno usunąć kierunek {_fieldToDelete?.Name}? Tej operacji nie można cofnąć.";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+
+        try
+        {
+            _fieldsOfStudy = await Api.GetAsync<List<FieldOfStudyResponse>>("api/fields-of-study") ?? [];
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private List<FieldOfStudyResponse> GetResults()
+    {
+        string search = _search.Trim();
+
+        return _fieldsOfStudy!
+            .Where(fieldOfStudy => search.Length == 0
+                || fieldOfStudy.Name.Contains(search, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(fieldOfStudy => fieldOfStudy.Name)
+            .ToList();
+    }
+
+    private void ClearMessages()
+    {
+        _message = null;
+        _actionError = null;
+    }
+
+    private void StartAdd()
+    {
+        ClearMessages();
+        _editedId = null;
+        _form = new CreateFieldOfStudyRequest();
+        _formOpen = true;
+    }
+
+    private void StartEdit(FieldOfStudyResponse fieldOfStudy)
+    {
+        ClearMessages();
+        _editedId = fieldOfStudy.Id;
+        _form = new CreateFieldOfStudyRequest { Name = fieldOfStudy.Name };
+        _formOpen = true;
+    }
+
+    private void CancelForm()
+    {
+        _formOpen = false;
+    }
+
+    private async Task SaveAsync()
+    {
+        ClearMessages();
+        _busy = true;
+
+        try
+        {
+            if (_editedId is null)
+            {
+                await Api.PostAsync("api/fields-of-study", _form);
+                _message = "Dodano kierunek.";
+            }
+            else
+            {
+                var update = new UpdateFieldOfStudyRequest { Name = _form.Name };
+
+                await Api.PutAsync<FieldOfStudyResponse>($"api/fields-of-study/{_editedId}", update);
+                _message = "Zapisano zmiany.";
+            }
+
+            _formOpen = false;
+            await LoadAsync();
+        }
+        catch (ApiException ex)
+        {
+            _actionError = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void AskDelete(FieldOfStudyResponse fieldOfStudy)
+    {
+        ClearMessages();
+        _fieldToDelete = fieldOfStudy;
+    }
+
+    private void CancelDelete()
+    {
+        _fieldToDelete = null;
+    }
+
+    private async Task DeleteAsync()
+    {
+        _busy = true;
+
+        try
+        {
+            await Api.DeleteAsync($"api/fields-of-study/{_fieldToDelete!.Id}");
+            _message = "Usunięto kierunek.";
+        }
+        catch (ApiException ex)
+        {
+            _actionError = ex.Message;
+        }
+        finally
+        {
+            _fieldToDelete = null;
+            _busy = false;
+        }
+
+        // lista odświeża się też po błędzie, bo kierunek mógł już zniknąć
+        await LoadAsync();
+    }
+}
