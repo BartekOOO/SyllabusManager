@@ -1,4 +1,5 @@
 @page "/syllabuses/new"
+@page "/syllabuses/{Id:int}/edit"
 @using Syllabus.Web.Enums
 @using Syllabus.Web.Helpers
 @using Syllabus.Web.Requests
@@ -6,7 +7,7 @@
 @inject ApiClient Api
 @inject NavigationManager Navigation
 
-<PageTitle>Nowy sylabus</PageTitle>
+<PageTitle>@(IsEdit ? "Edycja sylabusa" : "Nowy sylabus")</PageTitle>
 
 <div class="mb-3">
     <a href="syllabuses">&larr; Wróæ do listy sylabusów</a>
@@ -14,8 +15,8 @@
 
 <div class="page-header">
     <div>
-        <h1>Nowy sylabus</h1>
-        <p class="page-subtitle">Wype³nij dane. Sylabus zostanie zapisany jako wersja robocza.</p>
+       <h1>@(IsEdit ? "Edycja sylabusa" : "Nowy sylabus")</h1>
+        <p class="page-subtitle">@(IsEdit ? "Zmieñ dane i zapisz." : "Wype³nij dane. Sylabus zostanie zapisany jako wersja robocza.")</p>
     </div>
 </div>
 
@@ -36,7 +37,12 @@ else
     {
         <div class="alert alert-danger">@_saveError</div>
     }
-
+    @if (IsEdit)
+    {
+        <div class="alert alert-warning">
+            Pola z sekcji „Opis przedmiotu" nie s¹ pobierane z serwera, wiêc s¹ puste. Zapis wyczyœci ich dotychczasow¹ treœæ, dlatego wype³nij je ponownie.
+        </div>
+    }
     <EditForm Model="_request" OnValidSubmit="SubmitAsync">
         <DataAnnotationsValidator />
         <ValidationSummary />
@@ -175,13 +181,18 @@ else
             <button type="submit" class="btn btn-primary" disabled="@_isSaving">
                 @(_isSaving ? "Zapisywanie..." : "Zapisz sylabus")
             </button>
-            <a class="btn btn-outline-secondary" href="syllabuses">Anuluj</a>
+              <a class="btn btn-outline-secondary" href="@(IsEdit ? $"syllabuses/{Id}" : "syllabuses")">Anuluj</a>
         </div>
     </EditForm>
 }
 
 @code {
-    private readonly CreateSyllabusRequest _request = new()
+    [Parameter]
+    public int? Id { get; set; }
+
+    private bool IsEdit => Id is not null;
+
+    private CreateSyllabusRequest _request = new()
     {
         TeachingLanguage = "polski",
         Semester = 1
@@ -212,6 +223,36 @@ else
 
             _subjects = await subjects ?? [];
             _fieldsOfStudy = await fieldsOfStudy ?? [];
+
+            if (IsEdit)
+            {
+                CreateSyllabusResponse? syllabus = await Api.GetAsync<CreateSyllabusResponse>($"api/syllabuses/{Id}");
+
+                if (syllabus is null)
+                {
+                    _loadError = "Nie znaleziono sylabusa.";
+                    return;
+                }
+
+                Enum.TryParse(syllabus.DegreeLevel, out DegreeLevel degreeLevel);
+                Enum.TryParse(syllabus.StudyProfile, out StudyProfile studyProfile);
+
+                // API nie zwraca pól opisowych, wiêc zostaj¹ puste
+                _request = new CreateSyllabusRequest
+                {
+                    SubjectId = syllabus.SubjectId,
+                    FieldOfStudyId = syllabus.FieldOfStudyId,
+                    OrganizationalUnit = syllabus.OrganizationalUnit,
+                    TeachingLanguage = syllabus.TeachingLanguage,
+                    DegreeLevel = degreeLevel,
+                    StudyProfile = studyProfile,
+                    AcademicYear = syllabus.AcademicYear,
+                    Semester = syllabus.Semester,
+                    EctsCredits = syllabus.EctsCredits,
+                    IsElective = syllabus.IsElective
+                };
+            }
+
             _loaded = true;
         }
         catch (ApiException ex)
@@ -227,10 +268,40 @@ else
 
         try
         {
-            CreateSyllabusResponse? created =
-                await Api.PostAsync<CreateSyllabusResponse>("api/syllabuses/create-syllabus", _request);
+            if (IsEdit)
+            {
+                var update = new UpdateSyllabusRequest
+                {
+                    SubjectId = _request.SubjectId,
+                    FieldOfStudyId = _request.FieldOfStudyId,
+                    OrganizationalUnit = _request.OrganizationalUnit,
+                    TeachingLanguage = _request.TeachingLanguage,
+                    DegreeLevel = _request.DegreeLevel,
+                    StudyProfile = _request.StudyProfile,
+                    AcademicYear = _request.AcademicYear,
+                    Semester = _request.Semester,
+                    EctsCredits = _request.EctsCredits,
+                    IsElective = _request.IsElective,
+                    InstructorsDescription = _request.InstructorsDescription,
+                    Objectives = _request.Objectives,
+                    Prerequisites = _request.Prerequisites,
+                    TeachingMethods = _request.TeachingMethods,
+                    AssessmentRules = _request.AssessmentRules,
+                    BasicLiterature = _request.BasicLiterature,
+                    AdditionalLiterature = _request.AdditionalLiterature,
+                    Remarks = _request.Remarks
+                };
 
-            Navigation.NavigateTo(created is null ? "syllabuses" : $"syllabuses/{created.Id}");
+                await Api.PutAsync<CreateSyllabusResponse>($"api/syllabuses/{Id}", update);
+                Navigation.NavigateTo($"syllabuses/{Id}");
+            }
+            else
+            {
+                CreateSyllabusResponse? created =
+                    await Api.PostAsync<CreateSyllabusResponse>("api/syllabuses/create-syllabus", _request);
+
+                Navigation.NavigateTo(created is null ? "syllabuses" : $"syllabuses/{created.Id}");
+            }
         }
         catch (ApiException ex)
         {
