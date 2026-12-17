@@ -40,6 +40,7 @@ else
             <span class="status-badge status-@_syllabus.Status.ToLower()">
                 @(EnumLabels.Label<SyllabusStatus>(_syllabus.Status))
             </span>
+                        <a class="btn btn-outline-primary" href="syllabuses/@Id/edit">Edytuj</a>
             <button type="button" class="btn btn-outline-danger" @onclick="AskDelete">Usuñ sylabus</button>
         </div>
     </div>
