@@ -1,0 +1,248 @@
+@page "/syllabuses/{Id:int}/print"
+@using Syllabus.Web.Enums
+@using Syllabus.Web.Helpers
+@using Syllabus.Web.Responses
+@inject ApiClient Api
+@inject IJSRuntime JS
+
+<PageTitle>Wydruk sylabusa</PageTitle>
+
+<style>
+    .print-sheet table { width: 100%; border-collapse: collapse; margin-bottom: 1rem; }
+    .print-sheet th, .print-sheet td { border: 1px solid #999; padding: 4px 8px; text-align: left; vertical-align: top; font-size: 0.9rem; }
+    .print-sheet th { background: #eee; }
+    .print-sheet h2 { font-size: 1.1rem; margin: 1.25rem 0 0.5rem; }
+    .print-sheet .meta-table th { width: 35%; }
+
+    @@media print {
+        body * { visibility: hidden; }
+        .print-sheet, .print-sheet * { visibility: visible; }
+        .print-sheet { position: absolute; left: 0; top: 0; width: 100%; }
+        .no-print { display: none !important; }
+        @@page { margin: 15mm; }
+    }
+</style>
+
+<div class="no-print mb-3 d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-secondary" href="syllabuses/@Id">&larr; Wróæ do sylabusa</a>
+    <button type="button" class="btn btn-primary" @onclick="PrintAsync" disabled="@(_syllabus is null)">Drukuj / zapisz jako PDF</button>
+</div>
+
+@if (_error is not null)
+{
+    <div class="alert alert-danger no-print">
+        <div>@_error</div>
+        <button type="button" class="btn btn-outline-danger btn-sm mt-2" @onclick="LoadAsync">Spróbuj ponownie</button>
+    </div>
+}
+else if (_syllabus is null)
+{
+    <p class="text-muted no-print">£adowanie...</p>
+}
+else
+{
+    <div class="alert alert-info no-print">
+        W oknie drukowania wybierz miejsce docelowe „Zapisz jako PDF". Pola opisowe (cele, literatura i inne) nie s¹ pobierane z serwera, wiêc nie ma ich w wydruku.
+    </div>
+
+    <div class="print-sheet">
+        <h1 class="h3 mb-0">@_subject?.NamePl</h1>
+        <div class="text-muted mb-3">@_subject?.NameEn</div>
+
+        <h2>Dane podstawowe</h2>
+        <table class="meta-table">
+            <tbody>
+                <tr><th>Kod przedmiotu</th><td>@_subject?.Code</td></tr>
+                <tr><th>Kierunek</th><td>@_fieldOfStudy?.Name</td></tr>
+                <tr><th>Jednostka organizacyjna</th><td>@_syllabus.OrganizationalUnit</td></tr>
+                <tr><th>Poziom studiów</th><td>@(EnumLabels.Label<DegreeLevel>(_syllabus.DegreeLevel))</td></tr>
+                <tr><th>Profil studiów</th><td>@(EnumLabels.Label<StudyProfile>(_syllabus.StudyProfile))</td></tr>
+                <tr><th>Rok akademicki</th><td>@_syllabus.AcademicYear</td></tr>
+                <tr><th>Semestr</th><td>@_syllabus.Semester</td></tr>
+                <tr><th>Punkty ECTS</th><td>@_syllabus.EctsCredits.ToString("0.##")</td></tr>
+                <tr><th>Jêzyk zajêæ</th><td>@_syllabus.TeachingLanguage</td></tr>
+                <tr><th>Rodzaj przedmiotu</th><td>@(_syllabus.IsElective ? "Do wyboru" : "Obowi¹zkowy")</td></tr>
+                <tr><th>Status</th><td>@(EnumLabels.Label<SyllabusStatus>(_syllabus.Status))</td></tr>
+            </tbody>
+        </table>
+
+        <h2>Efekty uczenia siê</h2>
+        @if (_outcomes.Count == 0)
+        {
+            <p>Brak efektów uczenia siê.</p>
+        }
+        else
+        {
+            <table>
+                <thead>
+                    <tr>
+                        <th>Symbol</th>
+                        <th>Kategoria</th>
+                        <th>Treœæ</th>
+                        <th>Kody kierunkowe</th>
+                        <th>Weryfikacja</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (LearningOutcomeResponse item in _outcomes)
+                    {
+                        <tr>
+                            <td>@item.Symbol</td>
+                            <td>@EnumLabels.Label(item.Category)</td>
+                            <td>@item.Description</td>
+                            <td>@item.ProgramOutcomeCodes</td>
+                            <td>@item.VerificationMethod</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+
+        <h2>Zajêcia</h2>
+        @if (_classes.Count == 0)
+        {
+            <p>Brak zajêæ.</p>
+        }
+        else
+        {
+            <table>
+                <thead>
+                    <tr>
+                        <th>Rodzaj</th>
+                        <th>Forma studiów</th>
+                        <th>Godziny</th>
+                        <th>Tematy</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (SyllabusClassResponse item in _classes)
+                    {
+                        <tr>
+                            <td>@EnumLabels.Label(item.ClassType)</td>
+                            <td>@EnumLabels.Label(item.StudyMode)</td>
+                            <td>@item.Hours</td>
+                            <td>@item.Topics</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+
+        <h2>Nak³ad pracy studenta</h2>
+        @if (_workloads.Count == 0)
+        {
+            <p>Brak pozycji nak³adu pracy.</p>
+        }
+        else
+        {
+            <table>
+                <thead>
+                    <tr>
+                        <th>Forma studiów</th>
+                        <th>Aktywnoœæ</th>
+                        <th>Godziny</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (SyllabusWorkloadResponse item in _workloads)
+                    {
+                        <tr>
+                            <td>@EnumLabels.Label(item.StudyMode)</td>
+                            <td>@item.Activity</td>
+                            <td>@item.Hours</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+
+        <h2>Podsumowanie godzin</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Forma studiów</th>
+                    <th>Godziny zajêæ</th>
+                    <th>Nak³ad pracy studenta</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (StudyMode mode in Enum.GetValues<StudyMode>())
+                {
+                    <tr>
+                        <td>@EnumLabels.Label(mode)</td>
+                        <td>@_classes.Where(item => item.StudyMode == mode).Sum(item => item.Hours)</td>
+                        <td>@_workloads.Where(item => item.StudyMode == mode).Sum(item => item.Hours)</td>
+                    </tr>
+                }
+                <tr>
+                    <th>Razem</th>
+                    <th>@_classes.Sum(item => item.Hours)</th>
+                    <th>@_workloads.Sum(item => item.Hours)</th>
+                </tr>
+            </tbody>
+        </table>
+
+        <p class="text-muted small">Wygenerowano: @DateTime.Now.ToString("dd.MM.yyyy HH:mm")</p>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private CreateSyllabusResponse? _syllabus;
+    private SubjectResponse? _subject;
+    private FieldOfStudyResponse? _fieldOfStudy;
+    private List<LearningOutcomeResponse> _outcomes = [];
+    private List<SyllabusClassResponse> _classes = [];
+    private List<SyllabusWorkloadResponse> _workloads = [];
+    private string? _error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+        _syllabus = null;
+
+        try
+        {
+            CreateSyllabusResponse? syllabus = await Api.GetAsync<CreateSyllabusResponse>($"api/syllabuses/{Id}");
+
+            if (syllabus is null)
+            {
+                _error = "Nie znaleziono sylabusa.";
+                return;
+            }
+
+            var subjects = Api.GetAsync<List<SubjectResponse>>("api/subjects/get-subjects");
+            var fieldsOfStudy = Api.GetAsync<List<FieldOfStudyResponse>>("api/fields-of-study");
+            var outcomes = Api.GetAsync<List<LearningOutcomeResponse>>("api/learning-outcomes");
+            var classes = Api.GetAsync<List<SyllabusClassResponse>>("api/syllabus-classes");
+            var workloads = Api.GetAsync<List<SyllabusWorkloadResponse>>("api/syllabus-workloads");
+
+            await Task.WhenAll(subjects, fieldsOfStudy, outcomes, classes, workloads);
+
+            _subject = (await subjects ?? []).FirstOrDefault(item => item.Id == syllabus.SubjectId);
+            _fieldOfStudy = (await fieldsOfStudy ?? []).FirstOrDefault(item => item.Id == syllabus.FieldOfStudyId);
+
+            _outcomes = (await outcomes ?? []).Where(item => item.SyllabusId == Id).OrderBy(item => item.Symbol).ToList();
+            _classes = (await classes ?? []).Where(item => item.SyllabusId == Id).OrderBy(item => item.StudyMode).ThenBy(item => item.ClassType).ToList();
+            _workloads = (await workloads ?? []).Where(item => item.SyllabusId == Id).OrderBy(item => item.StudyMode).ThenBy(item => item.Activity).ToList();
+
+            _syllabus = syllabus;
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private async Task PrintAsync()
+    {
+        await JS.InvokeVoidAsync("print");
+    }
+}
