@@ -2,6 +2,7 @@
 @using Syllabus.Web.Components
 @using Syllabus.Web.Enums
 @using Syllabus.Web.Helpers
+@using Syllabus.Web.Requests
 @using Syllabus.Web.Responses
 @inject ApiClient Api
 @inject NavigationManager Navigation
@@ -30,6 +31,10 @@ else
         <div class="alert alert-danger">@_deleteError</div>
     }
 
+    @if (_duplicateError is not null)
+    {
+        <div class="alert alert-danger">@_duplicateError</div>
+    }
     <div class="page-header">
         <div>
             <h1>@_subject?.NamePl</h1>
@@ -40,7 +45,8 @@ else
             <span class="status-badge status-@_syllabus.Status.ToLower()">
                 @(EnumLabels.Label<SyllabusStatus>(_syllabus.Status))
             </span>
-                        <a class="btn btn-outline-primary" href="syllabuses/@Id/edit">Edytuj</a>
+             <button type="button" class="btn btn-outline-secondary" @onclick="AskDuplicate">Duplikuj</button>
+             <a class="btn btn-outline-primary" href="syllabuses/@Id/edit">Edytuj</a>
             <button type="button" class="btn btn-outline-danger" @onclick="AskDelete">Usuñ sylabus</button>
         </div>
     </div>
@@ -85,6 +91,15 @@ else
 
     <LearningOutcomesSection SyllabusId="Id" />
     <ClassesAndWorkloadSection SyllabusId="Id" EctsCredits="_syllabus.EctsCredits" />
+
+    <ConfirmDialog Visible="_showDuplicateDialog"
+                   Title="Duplikowanie sylabusa"
+                   Message="Zostanie utworzona kopia z efektami uczenia siê, zajêciami i nak³adem pracy. Rok akademicki w kopii bêdzie o rok wiêkszy. Pola opisowe (cele, literatura i inne) nie zostan¹ skopiowane."
+                   ConfirmText="Duplikuj"
+                   IsBusy="_isDuplicating"
+                   OnConfirm="DuplicateAsync"
+                   OnCancel="CancelDuplicate" />
+
     <ConfirmDialog Visible="_showDeleteDialog"
                    Title="Usuwanie sylabusa"
                    Message="Czy na pewno usun¹æ ten sylabus razem z jego efektami uczenia siê, zajêciami i nak³adem pracy? Tej operacji nie mo¿na cofn¹æ."
@@ -105,6 +120,9 @@ else
     private string? _deleteError;
     private bool _showDeleteDialog;
     private bool _isDeleting;
+    private string? _duplicateError;
+    private bool _showDuplicateDialog;
+    private bool _isDuplicating;
 
     // odpala siê te¿ przy zmianie Id w adresie, nie tylko przy pierwszym wejœciu
     protected override async Task OnParametersSetAsync()
@@ -152,7 +170,120 @@ else
     {
         _showDeleteDialog = false;
     }
+        private void AskDuplicate()
+    {
+        _duplicateError = null;
+        _showDuplicateDialog = true;
+    }
 
+    private void CancelDuplicate()
+    {
+        _showDuplicateDialog = false;
+    }
+
+    private async Task DuplicateAsync()
+    {
+        if (_syllabus is null)
+            return;
+
+        _isDuplicating = true;
+        _duplicateError = null;
+
+        try
+        {
+            Enum.TryParse(_syllabus.DegreeLevel, out DegreeLevel degreeLevel);
+            Enum.TryParse(_syllabus.StudyProfile, out StudyProfile studyProfile);
+
+            var request = new CreateSyllabusRequest
+            {
+                SubjectId = _syllabus.SubjectId,
+                FieldOfStudyId = _syllabus.FieldOfStudyId,
+                OrganizationalUnit = _syllabus.OrganizationalUnit,
+                TeachingLanguage = _syllabus.TeachingLanguage,
+                DegreeLevel = degreeLevel,
+                StudyProfile = studyProfile,
+                AcademicYear = NextAcademicYear(_syllabus.AcademicYear),
+                Semester = _syllabus.Semester,
+                EctsCredits = _syllabus.EctsCredits,
+                IsElective = _syllabus.IsElective
+            };
+
+            CreateSyllabusResponse? copy =
+                await Api.PostAsync<CreateSyllabusResponse>("api/syllabuses/create-syllabus", request);
+
+            if (copy is null)
+            {
+                _duplicateError = "Nie uda³o siê utworzyæ kopii.";
+                _showDuplicateDialog = false;
+                return;
+            }
+
+            var outcomes = Api.GetAsync<List<LearningOutcomeResponse>>("api/learning-outcomes");
+            var classes = Api.GetAsync<List<SyllabusClassResponse>>("api/syllabus-classes");
+            var workloads = Api.GetAsync<List<SyllabusWorkloadResponse>>("api/syllabus-workloads");
+
+            await Task.WhenAll(outcomes, classes, workloads);
+
+            foreach (var item in (await outcomes ?? []).Where(item => item.SyllabusId == Id))
+            {
+                await Api.PostAsync<LearningOutcomeResponse>("api/learning-outcomes", new CreateLearningOutcomeRequest
+                {
+                    SyllabusId = copy.Id,
+                    Symbol = item.Symbol,
+                    Category = item.Category,
+                    Description = item.Description,
+                    ProgramOutcomeCodes = item.ProgramOutcomeCodes,
+                    VerificationMethod = item.VerificationMethod
+                });
+            }
+
+            foreach (var item in (await classes ?? []).Where(item => item.SyllabusId == Id))
+            {
+                await Api.PostAsync<SyllabusClassResponse>("api/syllabus-classes", new CreateSyllabusClassRequest
+                {
+                    SyllabusId = copy.Id,
+                    ClassType = item.ClassType,
+                    StudyMode = item.StudyMode,
+                    Hours = item.Hours,
+                    Topics = item.Topics
+                });
+            }
+
+            foreach (var item in (await workloads ?? []).Where(item => item.SyllabusId == Id))
+            {
+                await Api.PostAsync<SyllabusWorkloadResponse>("api/syllabus-workloads", new CreateSyllabusWorkloadRequest
+                {
+                    SyllabusId = copy.Id,
+                    StudyMode = item.StudyMode,
+                    Activity = item.Activity,
+                    Hours = item.Hours
+                });
+            }
+
+            _showDuplicateDialog = false;
+            Navigation.NavigateTo($"syllabuses/{copy.Id}");
+        }
+        catch (ApiException ex)
+        {
+            _duplicateError = ex.Message;
+            _showDuplicateDialog = false;
+        }
+        finally
+        {
+            _isDuplicating = false;
+        }
+    }
+
+    // 2026/2027 -> 2027/2028; jeœli format jest inny, rok zostaje bez zmian
+    private static string NextAcademicYear(string year)
+    {
+        string[] parts = year.Split('/');
+
+        if (parts.Length == 2 && int.TryParse(parts[0], out int from) && int.TryParse(parts[1], out int to))
+            return $"{from + 1}/{to + 1}";
+
+        return year;
+    }
     // API nie pozwala usun¹æ sylabusa z powi¹zanymi danymi, wiêc najpierw kasujemy dane podrzêdne
     private async Task DeleteAsync()
     {
