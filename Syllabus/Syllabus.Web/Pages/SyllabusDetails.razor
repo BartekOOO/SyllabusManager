@@ -1,3 +1,4 @@
+@inject SessionService Session
 @page "/syllabuses/{Id:int}"
 @using Syllabus.Web.Components
 @using Syllabus.Web.Enums
@@ -5,24 +6,25 @@
 @using Syllabus.Web.Requests
 @using Syllabus.Web.Responses
 @inject ApiClient Api
+@inject SyllabusListState ListState
 @inject NavigationManager Navigation
 
-<PageTitle>SzczegÛ≥y sylabusa</PageTitle>
+<PageTitle>Szczeg√≥≈Çy sylabusa</PageTitle>
 
 <div class="mb-3">
-    <a href="syllabuses">&larr; WrÛÊ do listy sylabusÛw</a>
+    <a href="syllabuses">&larr; Wr√≥ƒá do listy sylabus√≥w</a>
 </div>
 
 @if (_error is not null)
 {
     <div class="alert alert-danger">
         <div>@_error</div>
-        <button type="button" class="btn btn-outline-danger btn-sm mt-2" @onclick="LoadAsync">SprÛbuj ponownie</button>
+        <button type="button" class="btn btn-outline-danger btn-sm mt-2" @onclick="LoadAsync">Spr√≥buj ponownie</button>
     </div>
 }
 else if (_syllabus is null)
 {
-    <p class="text-muted">£adowanie...</p>
+    <p class="text-muted">≈Åadowanie...</p>
 }
 else
 {
@@ -35,20 +37,43 @@ else
     {
         <div class="alert alert-danger">@_duplicateError</div>
     }
+    @if (_statusError is not null)
+    {
+        <div class="alert alert-danger" role="alert">@_statusError</div>
+    }
+    @if (_statusMessage is not null)
+    {
+        <div class="alert alert-success" role="status">@_statusMessage</div>
+    }
     <div class="page-header">
         <div>
             <h1>@_subject?.NamePl</h1>
             <p class="page-subtitle">@_subject?.NameEn</p>
         </div>
 
-        <div class="d-flex align-items-center gap-2">
+        <div class="d-flex flex-wrap align-items-center gap-2">
             <span class="status-badge status-@_syllabus.Status.ToLower()">
                 @(EnumLabels.Label<SyllabusStatus>(_syllabus.Status))
             </span>
-             <button type="button" class="btn btn-outline-secondary" @onclick="AskDuplicate">Duplikuj</button>
-             <a class="btn btn-outline-primary" href="syllabuses/@Id/edit">Edytuj</a>
-             <a class="btn btn-outline-secondary" href="syllabuses/@Id/print">Drukuj / PDF</a>
-            <button type="button" class="btn btn-outline-danger" @onclick="AskDelete">UsuÒ sylabus</button>
+            @if (Session.CanManage)
+            {
+                @if (IsDraft || IsPublished)
+                {
+                    <button type="button" class="btn btn-primary" @onclick="() => _showStatusDialog = true">
+                        @(IsDraft ? "Opublikuj" : "Archiwizuj")
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" @onclick="AskDuplicate">Duplikuj</button>
+                    <a class="btn btn-outline-primary" href="syllabuses/@Id/edit">Edytuj</a>
+                }
+                @if (IsDraft)
+                {
+                    <button type="button" class="btn btn-outline-danger" @onclick="AskDelete">Usu≈Ñ sylabus</button>
+                }
+            }
+            @if (Session.CanManage || IsPublished)
+            {
+                <a class="btn btn-outline-secondary" href="syllabuses/@Id/print">Drukuj / PDF</a>
+            }
         </div>
     </div>
 
@@ -66,10 +91,10 @@ else
                 <dt class="col-sm-4">Jednostka organizacyjna</dt>
                 <dd class="col-sm-8">@_syllabus.OrganizationalUnit</dd>
 
-                <dt class="col-sm-4">Poziom studiÛw</dt>
+                <dt class="col-sm-4">Poziom studi√≥w</dt>
                 <dd class="col-sm-8">@(EnumLabels.Label<DegreeLevel>(_syllabus.DegreeLevel))</dd>
 
-                <dt class="col-sm-4">Profil studiÛw</dt>
+                <dt class="col-sm-4">Profil studi√≥w</dt>
                 <dd class="col-sm-8">@(EnumLabels.Label<StudyProfile>(_syllabus.StudyProfile))</dd>
 
                 <dt class="col-sm-4">Rok akademicki</dt>
@@ -81,21 +106,30 @@ else
                 <dt class="col-sm-4">Punkty ECTS</dt>
                 <dd class="col-sm-8">@_syllabus.EctsCredits.ToString("0.##")</dd>
 
-                <dt class="col-sm-4">JÍzyk zajÍÊ</dt>
+                <dt class="col-sm-4">Jƒôzyk zajƒôƒá</dt>
                 <dd class="col-sm-8">@_syllabus.TeachingLanguage</dd>
 
                 <dt class="col-sm-4">Rodzaj przedmiotu</dt>
-                <dd class="col-sm-8">@(_syllabus.IsElective ? "Do wyboru" : "Obowiπzkowy")</dd>
+                <dd class="col-sm-8">@(_syllabus.IsElective ? "Do wyboru" : "ObowiƒÖzkowy")</dd>
             </dl>
         </div>
     </div>
 
-    <LearningOutcomesSection SyllabusId="Id" />
-    <ClassesAndWorkloadSection SyllabusId="Id" EctsCredits="_syllabus.EctsCredits" />
+    <LearningOutcomesSection SyllabusId="Id" ReadOnly="@IsArchived" />
+    <ClassesAndWorkloadSection SyllabusId="Id" EctsCredits="_syllabus.EctsCredits" ReadOnly="@IsArchived" />
+
+    <ConfirmDialog Visible="_showStatusDialog"
+                   Title="@(IsDraft ? "Publikacja sylabusa" : "Archiwizacja sylabusa")"
+                   Message="@(IsDraft ? "Po publikacji sylabus bƒôdzie widoczny dla student√≥w. Opublikowaƒá sylabus?" : "Sylabus przestanie byƒá widoczny dla student√≥w. Nie bƒôdzie mo≈ºna go edytowaƒá, usunƒÖƒá ani przywr√≥ciƒá. Zarchiwizowaƒá sylabus?")"
+                   ConfirmText="@(IsDraft ? "Opublikuj" : "Archiwizuj")"
+                   IsPrimary="IsDraft"
+                   IsBusy="_changingStatus"
+                   OnConfirm="ChangeStatusAsync"
+                   OnCancel="() => _showStatusDialog = false" />
 
     <ConfirmDialog Visible="_showDuplicateDialog"
                    Title="Duplikowanie sylabusa"
-                   Message="Zostanie utworzona kopia z efektami uczenia siÍ, zajÍciami i nak≥adem pracy. Rok akademicki w kopii bÍdzie o rok wiÍkszy. Pola opisowe (cele, literatura i inne) nie zostanπ skopiowane."
+                   Message="Zostanie utworzona kopia z efektami uczenia siƒô, zajƒôciami i nak≈Çadem pracy. Rok akademicki w kopii bƒôdzie o rok wiƒôkszy. Pola opisowe (cele, literatura i inne) nie zostanƒÖ skopiowane."
                    ConfirmText="Duplikuj"
                    IsBusy="_isDuplicating"
                    OnConfirm="DuplicateAsync"
@@ -103,8 +137,8 @@ else
 
     <ConfirmDialog Visible="_showDeleteDialog"
                    Title="Usuwanie sylabusa"
-                   Message="Czy na pewno usunπÊ ten sylabus razem z jego efektami uczenia siÍ, zajÍciami i nak≥adem pracy? Tej operacji nie moøna cofnπÊ."
-                   ConfirmText="UsuÒ sylabus"
+                   Message="Czy na pewno usunƒÖƒá ten sylabus razem z jego efektami uczenia siƒô, zajƒôciami i nak≈Çadem pracy? Tej operacji nie mo≈ºna cofnƒÖƒá."
+                   ConfirmText="Usu≈Ñ sylabus"
                    IsBusy="_isDeleting"
                    OnConfirm="DeleteAsync"
                    OnCancel="CancelDelete" />
@@ -124,10 +158,55 @@ else
     private string? _duplicateError;
     private bool _showDuplicateDialog;
     private bool _isDuplicating;
+    private bool IsDraft => _syllabus?.Status == nameof(SyllabusStatus.Draft);
+    private bool IsPublished => _syllabus?.Status == nameof(SyllabusStatus.Published);
+    private bool IsArchived => _syllabus?.Status == nameof(SyllabusStatus.Archived);
+    private bool _showStatusDialog;
+    private bool _changingStatus;
+    private string? _statusMessage;
+    private string? _statusError;
 
-    // odpala siÍ teø przy zmianie Id w adresie, nie tylko przy pierwszym wejúciu
+    private async Task ChangeStatusAsync()
+    {
+        if (_changingStatus || !Session.CanManage || !(IsDraft || IsPublished))
+            return;
+
+        int id = Id;
+        string action = IsDraft ? "publish" : "archive";
+        _changingStatus = true;
+        _statusMessage = _statusError = null;
+        try
+        {
+            var updated = await Api.PostAsync<CreateSyllabusResponse>($"api/syllabuses/{id}/{action}");
+            if (Id != id || updated is null)
+                return;
+
+            _syllabus = updated;
+            ListState.Status = IsPublished ? SyllabusStatus.Published : SyllabusStatus.Archived;
+            _statusMessage = IsPublished
+                ? "Sylabus zosta≈Ç opublikowany i jest widoczny dla student√≥w."
+                : "Sylabus zosta≈Ç zarchiwizowany.";
+        }
+        catch (ApiException ex)
+        {
+            if (Id == id)
+            {
+                if (ex.StatusCode == System.Net.HttpStatusCode.Conflict)
+                    await LoadAsync();
+                _statusError = ex.Message;
+            }
+        }
+        finally
+        {
+            _changingStatus = _showStatusDialog = false;
+        }
+    }
+
+    // odpala siƒô te≈º przy zmianie Id w adresie, nie tylko przy pierwszym wej≈õciu
     protected override async Task OnParametersSetAsync()
     {
+        _showStatusDialog = _showDeleteDialog = _showDuplicateDialog = false;
+        _statusMessage = _statusError = null;
         await LoadAsync();
     }
 
@@ -140,7 +219,7 @@ else
         {
             CreateSyllabusResponse? syllabus = await Api.GetAsync<CreateSyllabusResponse>($"api/syllabuses/{Id}");
 
-            if (syllabus is null)
+            if (syllabus is null || (!Session.CanManage && syllabus.Status != nameof(SyllabusStatus.Published)))
             {
                 _error = "Nie znaleziono sylabusa.";
                 return;
@@ -214,7 +293,7 @@ else
 
             if (copy is null)
             {
-                _duplicateError = "Nie uda≥o siÍ utworzyÊ kopii.";
+                _duplicateError = "Nie uda≈Ço siƒô utworzyƒá kopii.";
                 _showDuplicateDialog = false;
                 return;
             }
@@ -275,7 +354,7 @@ else
         }
     }
 
-    // 2026/2027 -> 2027/2028; jeúli format jest inny, rok zostaje bez zmian
+    // 2026/2027 -> 2027/2028; je≈õli format jest inny, rok zostaje bez zmian
     private static string NextAcademicYear(string year)
     {
         string[] parts = year.Split('/');
@@ -285,7 +364,7 @@ else
 
         return year;
     }
-    // API nie pozwala usunπÊ sylabusa z powiπzanymi danymi, wiÍc najpierw kasujemy dane podrzÍdne
+    // API nie pozwala usunƒÖƒá sylabusa z powiƒÖzanymi danymi, wiƒôc najpierw kasujemy dane podrzƒôdne
     private async Task DeleteAsync()
     {
         _isDeleting = true;

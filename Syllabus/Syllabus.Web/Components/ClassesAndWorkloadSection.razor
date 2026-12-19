@@ -1,3 +1,4 @@
+@inject SessionService Session
 @using Syllabus.Web.Enums
 @using Syllabus.Web.Helpers
 @using Syllabus.Web.Requests
@@ -8,29 +9,29 @@
 {
     <div class="alert alert-danger">
         <div>@_error</div>
-        <button type="button" class="btn btn-outline-danger btn-sm mt-2" @onclick="LoadAsync">SprÛbuj ponownie</button>
+        <button type="button" class="btn btn-outline-danger btn-sm mt-2" @onclick="LoadAsync">Spr√≥buj ponownie</button>
     </div>
 }
 else if (_classes is null || _workloads is null)
 {
-    <p class="text-muted">£adowanie zajÍÊ i nak≥adu pracy...</p>
+    <p class="text-muted">≈Åadowanie zajƒôƒá i nak≈Çadu pracy...</p>
 }
 else
 {
     <div class="card mb-3">
         <div class="card-body">
             <div class="d-flex justify-content-between align-items-center mb-3">
-                <h2 class="h5 mb-0">ZajÍcia</h2>
-                @if (!_showClassForm)
+                <h2 class="h5 mb-0">Zajƒôcia</h2>
+                @if (CanEdit && !_showClassForm)
                 {
-                    <button type="button" class="btn btn-primary btn-sm" @onclick="StartAddClass">Dodaj zajÍcia</button>
+                    <button type="button" class="btn btn-primary btn-sm" @onclick="StartAddClass">Dodaj zajƒôcia</button>
                 }
             </div>
 
-            @if (_showClassForm)
+            @if (CanEdit && _showClassForm)
             {
                 <div class="border rounded p-3 mb-3">
-                    <h3 class="h6 mb-3">@(_editingClassId is null ? "Nowe zajÍcia" : "Edycja zajÍÊ")</h3>
+                    <h3 class="h6 mb-3">@(_editingClassId is null ? "Nowe zajƒôcia" : "Edycja zajƒôƒá")</h3>
 
                     @if (_classFormError is not null)
                     {
@@ -43,7 +44,7 @@ else
 
                         <div class="row g-3">
                             <div class="col-md-4">
-                                <label class="form-label" for="classType">Rodzaj zajÍÊ</label>
+                                <label class="form-label" for="classType">Rodzaj zajƒôƒá</label>
                                 <InputSelect id="classType" class="form-select" @bind-Value="_classForm.ClassType">
                                     @foreach (ClassType type in Enum.GetValues<ClassType>())
                                     {
@@ -53,7 +54,7 @@ else
                             </div>
 
                             <div class="col-md-4">
-                                <label class="form-label" for="classMode">Forma studiÛw</label>
+                                <label class="form-label" for="classMode">Forma studi√≥w</label>
                                 <InputSelect id="classMode" class="form-select" @bind-Value="_classForm.StudyMode">
                                     @foreach (StudyMode mode in Enum.GetValues<StudyMode>())
                                     {
@@ -68,7 +69,7 @@ else
                             </div>
 
                             <div class="col-12">
-                                <label class="form-label" for="classTopics">Tematy zajÍÊ</label>
+                                <label class="form-label" for="classTopics">Tematy zajƒôƒá</label>
                                 <InputTextArea id="classTopics" class="form-control" rows="2" @bind-Value="_classForm.Topics" />
                             </div>
                         </div>
@@ -85,7 +86,7 @@ else
 
             @if (_classes.Count == 0)
             {
-                <p class="text-muted mb-0">Ten sylabus nie ma jeszcze zajÍÊ.</p>
+                <p class="text-muted mb-0">Ten sylabus nie ma jeszcze zajƒôƒá.</p>
             }
             else
             {
@@ -97,7 +98,10 @@ else
                                 <th>Forma</th>
                                 <th>Godziny</th>
                                 <th>Tematy</th>
-                                <th></th>
+                                @if (CanEdit)
+                                {
+                                    <th></th>
+                                }
                             </tr>
                         </thead>
                         <tbody>
@@ -108,10 +112,13 @@ else
                                     <td>@EnumLabels.Label(item.StudyMode)</td>
                                     <td>@item.Hours</td>
                                     <td>@item.Topics</td>
-                                    <td class="text-nowrap text-end">
-                                        <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => StartEditClass(item)">Edytuj</button>
-                                        <button type="button" class="btn btn-outline-danger btn-sm" @onclick="() => _classToDelete = item">UsuÒ</button>
-                                    </td>
+                                    @if (CanEdit)
+                                    {
+                                        <td class="text-nowrap text-end">
+                                            <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => StartEditClass(item)">Edytuj</button>
+                                            <button type="button" class="btn btn-outline-danger btn-sm" @onclick="() => _classToDelete = item">Usu≈Ñ</button>
+                                        </td>
+                                    }
                                 </tr>
                             }
                         </tbody>
@@ -124,17 +131,17 @@ else
     <div class="card mb-3">
         <div class="card-body">
             <div class="d-flex justify-content-between align-items-center mb-3">
-                <h2 class="h5 mb-0">Nak≥ad pracy studenta</h2>
-                @if (!_showWorkloadForm)
+                <h2 class="h5 mb-0">Nak≈Çad pracy studenta</h2>
+                @if (CanEdit && !_showWorkloadForm)
                 {
-                    <button type="button" class="btn btn-primary btn-sm" @onclick="StartAddWorkload">Dodaj pozycjÍ</button>
+                    <button type="button" class="btn btn-primary btn-sm" @onclick="StartAddWorkload">Dodaj pozycjƒô</button>
                 }
             </div>
 
-            @if (_showWorkloadForm)
+            @if (CanEdit && _showWorkloadForm)
             {
                 <div class="border rounded p-3 mb-3">
-                    <h3 class="h6 mb-3">@(_editingWorkloadId is null ? "Nowa pozycja nak≥adu pracy" : "Edycja pozycji nak≥adu pracy")</h3>
+                    <h3 class="h6 mb-3">@(_editingWorkloadId is null ? "Nowa pozycja nak≈Çadu pracy" : "Edycja pozycji nak≈Çadu pracy")</h3>
 
                     @if (_workloadFormError is not null)
                     {
@@ -147,7 +154,7 @@ else
 
                         <div class="row g-3">
                             <div class="col-md-4">
-                                <label class="form-label" for="workloadMode">Forma studiÛw</label>
+                                <label class="form-label" for="workloadMode">Forma studi√≥w</label>
                                 <InputSelect id="workloadMode" class="form-select" @bind-Value="_workloadForm.StudyMode">
                                     @foreach (StudyMode mode in Enum.GetValues<StudyMode>())
                                     {
@@ -157,8 +164,8 @@ else
                             </div>
 
                             <div class="col-md-5">
-                                <label class="form-label" for="workloadActivity">AktywnoúÊ</label>
-                                <InputText id="workloadActivity" class="form-control" placeholder="np. Udzia≥ w wyk≥adach" @bind-Value="_workloadForm.Activity" />
+                                <label class="form-label" for="workloadActivity">Aktywno≈õƒá</label>
+                                <InputText id="workloadActivity" class="form-control" placeholder="np. Udzia≈Ç w wyk≈Çadach" @bind-Value="_workloadForm.Activity" />
                             </div>
 
                             <div class="col-md-3">
@@ -179,7 +186,7 @@ else
 
             @if (_workloads.Count == 0)
             {
-                <p class="text-muted mb-0">Ten sylabus nie ma jeszcze pozycji nak≥adu pracy.</p>
+                <p class="text-muted mb-0">Ten sylabus nie ma jeszcze pozycji nak≈Çadu pracy.</p>
             }
             else
             {
@@ -188,9 +195,12 @@ else
                         <thead>
                             <tr>
                                 <th>Forma</th>
-                                <th>AktywnoúÊ</th>
+                                <th>Aktywno≈õƒá</th>
                                 <th>Godziny</th>
-                                <th></th>
+                                @if (CanEdit)
+                                {
+                                    <th></th>
+                                }
                             </tr>
                         </thead>
                         <tbody>
@@ -200,10 +210,13 @@ else
                                     <td>@EnumLabels.Label(item.StudyMode)</td>
                                     <td class="fw-semibold">@item.Activity</td>
                                     <td>@item.Hours</td>
-                                    <td class="text-nowrap text-end">
-                                        <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => StartEditWorkload(item)">Edytuj</button>
-                                        <button type="button" class="btn btn-outline-danger btn-sm" @onclick="() => _workloadToDelete = item">UsuÒ</button>
-                                    </td>
+                                    @if (CanEdit)
+                                    {
+                                        <td class="text-nowrap text-end">
+                                            <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => StartEditWorkload(item)">Edytuj</button>
+                                            <button type="button" class="btn btn-outline-danger btn-sm" @onclick="() => _workloadToDelete = item">Usu≈Ñ</button>
+                                        </td>
+                                    }
                                 </tr>
                             }
                         </tbody>
@@ -219,7 +232,7 @@ else
 
             @if (_classes.Count == 0 && _workloads.Count == 0)
             {
-                <p class="text-muted mb-0">Dodaj zajÍcia lub nak≥ad pracy, øeby zobaczyÊ sumy godzin.</p>
+                <p class="text-muted mb-0">Brak danych do podsumowania godzin.</p>
             }
             else
             {
@@ -227,9 +240,9 @@ else
                     <table class="table mb-0">
                         <thead>
                             <tr>
-                                <th>Forma studiÛw</th>
-                                <th>Godziny zajÍÊ</th>
-                                <th>Nak≥ad pracy studenta</th>
+                                <th>Forma studi√≥w</th>
+                                <th>Godziny zajƒôƒá</th>
+                                <th>Nak≈Çad pracy studenta</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -250,9 +263,12 @@ else
                     </table>
                 </div>
 
-                @foreach (string warning in GetWarnings())
+                @if (CanEdit)
                 {
-                    <div class="alert alert-warning mt-3 mb-0">@warning</div>
+                    @foreach (string warning in GetWarnings())
+                    {
+                        <div class="alert alert-warning mt-3 mb-0">@warning</div>
+                    }
                 }
             }
         </div>
@@ -260,21 +276,24 @@ else
 }
 
 <ConfirmDialog Visible="_classToDelete is not null"
-               Title="Usuwanie zajÍÊ"
-               Message="@($"Czy na pewno usunπÊ zajÍcia: {(_classToDelete is null ? "" : EnumLabels.Label(_classToDelete.ClassType))}?")"
+               Title="Usuwanie zajƒôƒá"
+               Message="@($"Czy na pewno usunƒÖƒá zajƒôcia: {(_classToDelete is null ? "" : EnumLabels.Label(_classToDelete.ClassType))}?")"
                IsBusy="_isDeleting"
                OnConfirm="DeleteClassAsync"
                OnCancel="CancelDeleteClass" />
 
 <ConfirmDialog Visible="_workloadToDelete is not null"
-               Title="Usuwanie pozycji nak≥adu pracy"
-               Message="@($"Czy na pewno usunπÊ pozycjÍ: {_workloadToDelete?.Activity}?")"
+               Title="Usuwanie pozycji nak≈Çadu pracy"
+               Message="@($"Czy na pewno usunƒÖƒá pozycjƒô: {_workloadToDelete?.Activity}?")"
                IsBusy="_isDeleting"
                OnConfirm="DeleteWorkloadAsync"
                OnCancel="CancelDeleteWorkload" />
 
 @code {
-    // przelicznik: ile godzin pracy studenta przypada na 1 punkt ECTS (tu zmieniasz wide≥ki)
+    [Parameter] public bool ReadOnly { get; set; }
+    private bool CanEdit => Session.CanManage && !ReadOnly;
+
+    // przelicznik: ile godzin pracy studenta przypada na 1 punkt ECTS (tu zmieniasz wide≈Çki)
     private const int MinHoursPerEcts = 25;
     private const int MaxHoursPerEcts = 30;
 
@@ -351,7 +370,7 @@ else
         return _workloads!.Where(item => item.StudyMode == mode).Sum(item => item.Hours);
     }
 
-    // ostrzeøenia liczone osobno dla kaødej formy studiÛw
+    // ostrze≈ºenia liczone osobno dla ka≈ºdej formy studi√≥w
     private List<string> GetWarnings()
     {
         var warnings = new List<string>();
@@ -367,27 +386,27 @@ else
 
             if (workloadHours == 0)
             {
-                warnings.Add($"{name}: sπ godziny zajÍÊ, ale brak pozycji nak≥adu pracy studenta.");
+                warnings.Add($"{name}: sƒÖ godziny zajƒôƒá, ale brak pozycji nak≈Çadu pracy studenta.");
                 continue;
             }
 
             if (classHours > workloadHours)
-                warnings.Add($"{name}: godziny zajÍÊ ({classHours} h) sπ wiÍksze niø ca≥y nak≥ad pracy ({workloadHours} h).");
+                warnings.Add($"{name}: godziny zajƒôƒá ({classHours} h) sƒÖ wiƒôksze ni≈º ca≈Çy nak≈Çad pracy ({workloadHours} h).");
 
             decimal min = EctsCredits * MinHoursPerEcts;
             decimal max = EctsCredits * MaxHoursPerEcts;
 
             if (workloadHours < min || workloadHours > max)
             {
-                warnings.Add($"{name}: nak≥ad pracy to {workloadHours} h, a dla {EctsCredits:0.##} ECTS powinien wynosiÊ "
-                    + $"{min:0.##}ñ{max:0.##} h ({MinHoursPerEcts}ñ{MaxHoursPerEcts} h na 1 ECTS).");
+                warnings.Add($"{name}: nak≈Çad pracy to {workloadHours} h, a dla {EctsCredits:0.##} ECTS powinien wynosiƒá "
+                    + $"{min:0.##}‚Äì{max:0.##} h ({MinHoursPerEcts}‚Äì{MaxHoursPerEcts} h na 1 ECTS).");
             }
         }
 
         return warnings;
     }
 
-    // ---------- zajÍcia ----------
+    // ---------- zajƒôcia ----------
 
     private void StartAddClass()
     {
@@ -486,7 +505,7 @@ else
         }
     }
 
-    // ---------- nak≥ad pracy ----------
+    // ---------- nak≈Çad pracy ----------
 
     private void StartAddWorkload()
     {

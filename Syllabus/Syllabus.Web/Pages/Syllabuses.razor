@@ -1,4 +1,5 @@
-﻿@page "/syllabuses"
+@inject SessionService Session
+@page "/syllabuses"
 @using Syllabus.Web.Enums
 @using Syllabus.Web.Helpers
 @using Syllabus.Web.Responses
@@ -10,9 +11,12 @@
 <div class="page-header">
     <div>
         <h1>Sylabusy</h1>
-        <p class="page-subtitle">Wyszukuj i przeglądaj sylabusy przedmiotów.</p>
+        <p class="page-subtitle">@(Session.CanManage ? "Wyszukuj i przeglądaj sylabusy przedmiotów." : "Przeglądaj opublikowane sylabusy przedmiotów.")</p>
     </div>
-    <a class="btn btn-primary" href="syllabuses/new">Dodaj sylabus</a>
+    @if (Session.CanManage)
+    {
+        <a class="btn btn-primary" href="syllabuses/new">Dodaj sylabus</a>
+    }
 </div>
 
 @if (_error is not null)
@@ -26,20 +30,29 @@ else if (_syllabuses is null)
 {
     <p class="text-muted">Ładowanie...</p>
 }
+else if (!Session.CanManage && _syllabuses.Count == 0)
+{
+    <div class="card">
+        <div class="empty-state">Nie ma jeszcze opublikowanych sylabusów.</div>
+    </div>
+}
 else
 {
     List<CreateSyllabusResponse> results = GetResults();
 
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-        <div class="btn-group" role="group">
-            @foreach (var tab in StatusTabs)
-            {
-                <button type="button" class="btn @(State.Status == tab.Status ? "btn-primary" : "btn-outline-secondary")"
-                        @onclick="() => State.Status = tab.Status">
-                    @tab.Label
-                </button>
-            }
-        </div>
+        @if (Session.CanManage)
+        {
+            <div class="btn-group" role="group">
+                @foreach (var tab in StatusTabs)
+                {
+                    <button type="button" class="btn @(State.Status == tab.Status ? "btn-primary" : "btn-outline-secondary")"
+                            @onclick="() => State.Status = tab.Status">
+                        @tab.Label
+                    </button>
+                }
+            </div>
+        }
         <span class="text-muted">Wyników: @results.Count</span>
     </div>
 
@@ -226,6 +239,12 @@ else
             _syllabuses = await syllabuses ?? [];
             _subjects = (await subjects ?? []).ToDictionary(subject => subject.Id);
             _fieldsOfStudy = await fieldsOfStudy ?? [];
+            if (!Session.CanManage)
+            {
+                _syllabuses.RemoveAll(s => s.Status != nameof(SyllabusStatus.Published));
+                var fieldIds = _syllabuses.Select(s => s.FieldOfStudyId).ToHashSet();
+                _fieldsOfStudy.RemoveAll(field => !fieldIds.Contains(field.Id));
+            }
             _classes = await classes ?? [];
 
             _semesters = _syllabuses.Select(syllabus => syllabus.Semester).Distinct().Order().ToList();
@@ -239,10 +258,11 @@ else
 
     private List<CreateSyllabusResponse> GetResults()
     {
+        var status = Session.CanManage ? State.Status : SyllabusStatus.Published;
         string search = State.Search.Trim();
 
         IEnumerable<CreateSyllabusResponse> results = _syllabuses!
-            .Where(syllabus => syllabus.Status == State.Status.ToString())
+            .Where(syllabus => syllabus.Status == status.ToString())
             .Where(syllabus => State.FieldOfStudyId == 0 || syllabus.FieldOfStudyId == State.FieldOfStudyId)
             .Where(syllabus => State.DegreeLevel == "" || syllabus.DegreeLevel == State.DegreeLevel)
             .Where(syllabus => State.StudyProfile == "" || syllabus.StudyProfile == State.StudyProfile)

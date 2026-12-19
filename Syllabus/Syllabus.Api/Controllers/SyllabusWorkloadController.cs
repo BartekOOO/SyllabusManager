@@ -9,7 +9,7 @@ using Syllabus.Api.Responses;
 
 namespace Syllabus.Api.Controllers
 {
-    /// <summary>Udostêpnia operacje dotycz¹ce nak³adu pracy.</summary>
+    /// <summary>UdostÄ™pnia operacje dotyczÄ…ce nakÅ‚adu pracy.</summary>
     [ApiController]
     [Route("api/syllabus-workloads")]
     public sealed class SyllabusWorkloadController : ControllerBase
@@ -21,12 +21,15 @@ namespace Syllabus.Api.Controllers
             _db = db;
         }
 
-        /// <summary>Zwraca wszystkie pozycje nak³adu pracy.</summary>
+        /// <summary>Zwraca wszystkie pozycje nakÅ‚adu pracy.</summary>
+        [SessionAuthorize]
         [HttpGet]
         public async Task<ActionResult<IEnumerable<SyllabusWorkloadResponse>>> GetAll()
         {
+            var visible = _db.VisibleSyllabuses(HttpContext);
             List<SyllabusWorkloadResponse> workloads = await _db.SyllabusWorkloads
                 .AsNoTracking()
+                .Where(row => visible.Any(s => s.Id == row.SyllabusId))
                 .OrderBy(workload => workload.SyllabusId)
                 .ThenBy(workload => workload.StudyMode)
                 .Select(workload => new SyllabusWorkloadResponse
@@ -42,12 +45,15 @@ namespace Syllabus.Api.Controllers
             return Ok(workloads);
         }
 
-        /// <summary>Zwraca pozycjê nak³adu pracy po ID.</summary>
+        /// <summary>Zwraca pozycjÄ™ nakÅ‚adu pracy po ID.</summary>
+        [SessionAuthorize]
         [HttpGet("{id:int}")]
         public async Task<ActionResult<SyllabusWorkloadResponse>> GetById(int id)
         {
+            var visible = _db.VisibleSyllabuses(HttpContext);
             var workload = await _db.SyllabusWorkloads
                 .AsNoTracking()
+                .Where(row => visible.Any(s => s.Id == row.SyllabusId))
                 .Where(workload => workload.Id == id)
                 .Select(workload => new SyllabusWorkloadResponse
                 {
@@ -62,13 +68,13 @@ namespace Syllabus.Api.Controllers
             if (workload is null)
                 return NotFound(new DefaultException
                 {
-                    Message = "Nie znaleziono pozycji nak³adu pracy."
+                    Message = "Nie znaleziono pozycji nakÅ‚adu pracy."
                 });
 
             return Ok(workload);
         }
 
-        /// <summary>Dodaje now¹ pozycjê nak³adu pracy.</summary>
+        /// <summary>Dodaje nowÄ… pozycjÄ™ nakÅ‚adu pracy.</summary>
         [HttpPost]
         [SessionAuthorize]
         public async Task<ActionResult<SyllabusWorkloadResponse>> Create(
@@ -84,7 +90,7 @@ namespace Syllabus.Api.Controllers
             if (user is null)
                 return Unauthorized(new DefaultException
                 {
-                    Message = "U¿ytkownik nie istnieje."
+                    Message = "UÅ¼ytkownik nie istnieje."
                 });
 
             if (user.Role != UserRole.Teacher &&
@@ -92,7 +98,7 @@ namespace Syllabus.Api.Controllers
                 return StatusCode(StatusCodes.Status403Forbidden,
                     new DefaultException
                     {
-                        Message = "Tylko nauczyciel lub administrator mo¿e dodaæ nak³ad pracy."
+                        Message = "Tylko nauczyciel lub administrator moÅ¼e dodaÄ‡ nakÅ‚ad pracy."
                     });
 
             string activity = request.Activity?.Trim() ?? "";
@@ -103,13 +109,16 @@ namespace Syllabus.Api.Controllers
                 !Enum.IsDefined(request.StudyMode))
                 return BadRequest(new DefaultException
                 {
-                    Message = "Podano nieprawid³owe dane nak³adu pracy."
+                    Message = "Podano nieprawidÅ‚owe dane nakÅ‚adu pracy."
                 });
 
-            bool syllabusExists = await _db.Syllabuses
-                .AnyAsync(syllabus => syllabus.Id == request.SyllabusId);
+            var status = await _db.Syllabuses.Where(s => s.Id == request.SyllabusId)
+                .Select(s => (SyllabusStatus?)s.Status).SingleOrDefaultAsync();
 
-            if (!syllabusExists)
+            if (status == SyllabusStatus.Archived)
+                return Conflict(new DefaultException { Message = "Zarchiwizowany sylabus jest tylko do odczytu." });
+
+            if (status is null)
                 return BadRequest(new DefaultException
                 {
                     Message = "Podany sylabus nie istnieje."
@@ -124,7 +133,7 @@ namespace Syllabus.Api.Controllers
             if (workloadExists)
                 return Conflict(new DefaultException
                 {
-                    Message = "Taka pozycja nak³adu pracy ju¿ istnieje dla tego sylabusa i formy studiów."
+                    Message = "Taka pozycja nakÅ‚adu pracy juÅ¼ istnieje dla tego sylabusa i formy studiÃ³w."
                 });
 
             var workload = new SyllabusWorkload
@@ -153,7 +162,7 @@ namespace Syllabus.Api.Controllers
                 response);
         }
 
-        /// <summary>Edytuje istniej¹c¹ pozycjê nak³adu pracy.</summary>
+        /// <summary>Edytuje istniejÄ…cÄ… pozycjÄ™ nakÅ‚adu pracy.</summary>
         [HttpPut("{id:int}")]
         [SessionAuthorize]
         public async Task<ActionResult<SyllabusWorkloadResponse>> Update(
@@ -170,7 +179,7 @@ namespace Syllabus.Api.Controllers
             if (user is null)
                 return Unauthorized(new DefaultException
                 {
-                    Message = "U¿ytkownik nie istnieje."
+                    Message = "UÅ¼ytkownik nie istnieje."
                 });
 
             if (user.Role != UserRole.Teacher &&
@@ -178,7 +187,7 @@ namespace Syllabus.Api.Controllers
                 return StatusCode(StatusCodes.Status403Forbidden,
                     new DefaultException
                     {
-                        Message = "Tylko nauczyciel lub administrator mo¿e edytowaæ nak³ad pracy."
+                        Message = "Tylko nauczyciel lub administrator moÅ¼e edytowaÄ‡ nakÅ‚ad pracy."
                     });
 
             var workload = await _db.SyllabusWorkloads
@@ -187,7 +196,7 @@ namespace Syllabus.Api.Controllers
             if (workload is null)
                 return NotFound(new DefaultException
                 {
-                    Message = "Nie znaleziono pozycji nak³adu pracy."
+                    Message = "Nie znaleziono pozycji nakÅ‚adu pracy."
                 });
 
             string activity = request.Activity?.Trim() ?? "";
@@ -198,13 +207,18 @@ namespace Syllabus.Api.Controllers
                 !Enum.IsDefined(request.StudyMode))
                 return BadRequest(new DefaultException
                 {
-                    Message = "Podano nieprawid³owe dane nak³adu pracy."
+                    Message = "Podano nieprawidÅ‚owe dane nakÅ‚adu pracy."
                 });
 
-            bool syllabusExists = await _db.Syllabuses
-                .AnyAsync(syllabus => syllabus.Id == request.SyllabusId);
+            var status = await _db.Syllabuses.Where(s => s.Id == request.SyllabusId)
+                .Select(s => (SyllabusStatus?)s.Status).SingleOrDefaultAsync();
 
-            if (!syllabusExists)
+            if (status == SyllabusStatus.Archived ||
+                (workload.SyllabusId != request.SyllabusId && await _db.Syllabuses.AnyAsync(
+                    s => s.Id == workload.SyllabusId && s.Status == SyllabusStatus.Archived)))
+                return Conflict(new DefaultException { Message = "Zarchiwizowany sylabus jest tylko do odczytu." });
+
+            if (status is null)
                 return BadRequest(new DefaultException
                 {
                     Message = "Podany sylabus nie istnieje."
@@ -220,7 +234,7 @@ namespace Syllabus.Api.Controllers
             if (duplicateExists)
                 return Conflict(new DefaultException
                 {
-                    Message = "Taka pozycja nak³adu pracy ju¿ istnieje."
+                    Message = "Taka pozycja nakÅ‚adu pracy juÅ¼ istnieje."
                 });
 
             workload.SyllabusId = request.SyllabusId;
@@ -240,7 +254,7 @@ namespace Syllabus.Api.Controllers
             });
         }
 
-        /// <summary>Usuwa pozycjê nak³adu pracy.</summary>
+        /// <summary>Usuwa pozycjÄ™ nakÅ‚adu pracy.</summary>
         [HttpDelete("{id:int}")]
         [SessionAuthorize]
         public async Task<IActionResult> Delete(int id)
@@ -255,7 +269,7 @@ namespace Syllabus.Api.Controllers
             if (user is null)
                 return Unauthorized(new DefaultException
                 {
-                    Message = "U¿ytkownik nie istnieje."
+                    Message = "UÅ¼ytkownik nie istnieje."
                 });
 
             if (user.Role != UserRole.Teacher &&
@@ -263,7 +277,7 @@ namespace Syllabus.Api.Controllers
                 return StatusCode(StatusCodes.Status403Forbidden,
                     new DefaultException
                     {
-                        Message = "Tylko nauczyciel lub administrator mo¿e usun¹æ nak³ad pracy."
+                        Message = "Tylko nauczyciel lub administrator moÅ¼e usunÄ…Ä‡ nakÅ‚ad pracy."
                     });
 
             var workload = await _db.SyllabusWorkloads
@@ -272,8 +286,11 @@ namespace Syllabus.Api.Controllers
             if (workload is null)
                 return NotFound(new DefaultException
                 {
-                    Message = "Nie znaleziono pozycji nak³adu pracy."
+                    Message = "Nie znaleziono pozycji nakÅ‚adu pracy."
                 });
+
+            if (await _db.Syllabuses.AnyAsync(s => s.Id == workload.SyllabusId && s.Status == SyllabusStatus.Archived))
+                return Conflict(new DefaultException { Message = "Zarchiwizowany sylabus jest tylko do odczytu." });
 
             _db.SyllabusWorkloads.Remove(workload);
             await _db.SaveChangesAsync();

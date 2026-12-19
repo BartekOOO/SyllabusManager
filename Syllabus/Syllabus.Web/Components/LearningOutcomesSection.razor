@@ -1,3 +1,4 @@
+@inject SessionService Session
 @using Syllabus.Web.Enums
 @using Syllabus.Web.Helpers
 @using Syllabus.Web.Requests
@@ -7,8 +8,8 @@
 <div class="card mb-3">
     <div class="card-body">
         <div class="d-flex justify-content-between align-items-center mb-3">
-            <h2 class="h5 mb-0">Efekty uczenia siÍ</h2>
-            @if (!_showForm)
+            <h2 class="h5 mb-0">Efekty uczenia siƒô</h2>
+            @if (CanEdit && !_showForm)
             {
                 <button type="button" class="btn btn-primary btn-sm" @onclick="StartAdd">Dodaj efekt</button>
             }
@@ -18,19 +19,19 @@
         {
             <div class="alert alert-danger">
                 <div>@_error</div>
-                <button type="button" class="btn btn-outline-danger btn-sm mt-2" @onclick="LoadAsync">SprÛbuj ponownie</button>
+                <button type="button" class="btn btn-outline-danger btn-sm mt-2" @onclick="LoadAsync">Spr√≥buj ponownie</button>
             </div>
         }
         else if (_outcomes is null)
         {
-            <p class="text-muted mb-0">£adowanie...</p>
+            <p class="text-muted mb-0">≈Åadowanie...</p>
         }
         else
         {
-            @if (_showForm)
+            @if (CanEdit && _showForm)
             {
                 <div class="border rounded p-3 mb-3">
-                    <h3 class="h6 mb-3">@(_editingId is null ? "Nowy efekt uczenia siÍ" : "Edycja efektu uczenia siÍ")</h3>
+                    <h3 class="h6 mb-3">@(_editingId is null ? "Nowy efekt uczenia siƒô" : "Edycja efektu uczenia siƒô")</h3>
 
                     @if (_formError is not null)
                     {
@@ -58,17 +59,17 @@
                             </div>
 
                             <div class="col-md-5">
-                                <label class="form-label" for="outcomeCodes">Kody efektÛw kierunkowych</label>
+                                <label class="form-label" for="outcomeCodes">Kody efekt√≥w kierunkowych</label>
                                 <InputText id="outcomeCodes" class="form-control" placeholder="np. K_W01, K_W02" @bind-Value="_form.ProgramOutcomeCodes" />
                             </div>
 
                             <div class="col-12">
-                                <label class="form-label" for="outcomeDescription">TreúÊ efektu</label>
+                                <label class="form-label" for="outcomeDescription">Tre≈õƒá efektu</label>
                                 <InputTextArea id="outcomeDescription" class="form-control" rows="2" @bind-Value="_form.Description" />
                             </div>
 
                             <div class="col-12">
-                                <label class="form-label" for="outcomeVerification">SposÛb weryfikacji</label>
+                                <label class="form-label" for="outcomeVerification">Spos√≥b weryfikacji</label>
                                 <InputText id="outcomeVerification" class="form-control" placeholder="np. kolokwium, projekt" @bind-Value="_form.VerificationMethod" />
                             </div>
                         </div>
@@ -85,7 +86,7 @@
 
             @if (_outcomes.Count == 0)
             {
-                <p class="text-muted mb-0">Ten sylabus nie ma jeszcze efektÛw uczenia siÍ.</p>
+                <p class="text-muted mb-0">Ten sylabus nie ma jeszcze efekt√≥w uczenia siƒô.</p>
             }
             else
             {
@@ -95,10 +96,13 @@
                             <tr>
                                 <th>Symbol</th>
                                 <th>Kategoria</th>
-                                <th>TreúÊ</th>
+                                <th>Tre≈õƒá</th>
                                 <th>Kody kierunkowe</th>
                                 <th>Weryfikacja</th>
-                                <th></th>
+                                @if (CanEdit)
+                                {
+                                    <th></th>
+                                }
                             </tr>
                         </thead>
                         <tbody>
@@ -110,10 +114,13 @@
                                     <td>@outcome.Description</td>
                                     <td>@outcome.ProgramOutcomeCodes</td>
                                     <td>@outcome.VerificationMethod</td>
-                                    <td class="text-nowrap text-end">
-                                        <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => StartEdit(outcome)">Edytuj</button>
-                                        <button type="button" class="btn btn-outline-danger btn-sm" @onclick="() => AskDelete(outcome)">UsuÒ</button>
-                                    </td>
+                                    @if (CanEdit)
+                                    {
+                                        <td class="text-nowrap text-end">
+                                            <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => StartEdit(outcome)">Edytuj</button>
+                                            <button type="button" class="btn btn-outline-danger btn-sm" @onclick="() => AskDelete(outcome)">Usu≈Ñ</button>
+                                        </td>
+                                    }
                                 </tr>
                             }
                         </tbody>
@@ -125,13 +132,16 @@
 </div>
 
 <ConfirmDialog Visible="_outcomeToDelete is not null"
-               Title="Usuwanie efektu uczenia siÍ"
-               Message="@($"Czy na pewno usunπÊ efekt {_outcomeToDelete?.Symbol}?")"
+               Title="Usuwanie efektu uczenia siƒô"
+               Message="@($"Czy na pewno usunƒÖƒá efekt {_outcomeToDelete?.Symbol}?")"
                IsBusy="_isDeleting"
                OnConfirm="DeleteAsync"
                OnCancel="CancelDelete" />
 
 @code {
+    [Parameter] public bool ReadOnly { get; set; }
+    private bool CanEdit => Session.CanManage && !ReadOnly;
+
     [Parameter]
     public int SyllabusId { get; set; }
 
@@ -146,7 +156,7 @@
     private string? _formError;
     private int _loadedForSyllabusId;
 
-    // ≥aduje dane przy pierwszym wejúciu i przy zmianie sylabusa
+    // ≈Çaduje dane przy pierwszym wej≈õciu i przy zmianie sylabusa
     protected override async Task OnParametersSetAsync()
     {
         if (_loadedForSyllabusId == SyllabusId)

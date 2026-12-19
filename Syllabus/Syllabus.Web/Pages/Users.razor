@@ -1,0 +1,134 @@
+@page "/users"
+@using Syllabus.Web.Components
+@using Syllabus.Web.Enums
+@using Syllabus.Web.Helpers
+@using Syllabus.Web.Responses
+@inject ApiClient Api
+
+<PageTitle>Użytkownicy</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1>Użytkownicy</h1>
+        <p class="page-subtitle">Zmieniaj role studentów i nauczycieli. Kontami administratorów zarządza się w bazie danych.</p>
+    </div>
+    <button class="btn btn-outline-secondary" disabled="@_busy" @onclick="LoadAsync">Odśwież listę</button>
+</div>
+
+@if (_error is not null)
+{
+    <div class="alert alert-danger" role="alert">@_error</div>
+}
+@if (_message is not null)
+{
+    <div class="alert alert-success" role="status">@_message</div>
+}
+@if (_users is not null)
+{
+    <label class="form-label" for="search">Szukaj użytkownika</label>
+    <input id="search" type="search" class="form-control mb-3" placeholder="Imię, nazwisko lub adres e-mail"
+           @bind="_search" @bind:event="oninput" />
+    var results = _users.Where(Matches).ToList();
+    <div class="card table-card">
+        @if (results.Count == 0)
+        {
+            <div class="empty-state">Nie znaleziono użytkowników.</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr><th>Imię i nazwisko</th><th>Adres e-mail</th><th>Rola</th><th class="text-end">Zmiana roli</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var user in results)
+                        {
+                            <tr @key="user.Id">
+                                <td class="fw-semibold">@user.FirstName @user.LastName</td>
+                                <td>@user.Email</td>
+                                <td>@EnumLabels.Label(user.Role)</td>
+                                <td class="text-end">
+                                    <button class="btn btn-outline-primary btn-sm" disabled="@_busy" @onclick="() => _selected = user">
+                                        @(user.Role == UserRole.Student ? "Zmień na nauczyciela" : "Zmień na studenta")
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+}
+else if (_busy)
+{
+    <p class="text-muted">Ładowanie...</p>
+}
+
+@if (_selected is not null)
+{
+    <ConfirmDialog Visible="true" Title="Zmiana roli" ConfirmText="Zmień rolę"
+                   Message="@($"Zmienić rolę konta {_selected.Email} z „{EnumLabels.Label(_selected.Role)}” na „{EnumLabels.Label(TargetRole)}”?")"
+                   IsPrimary="true" IsBusy="_busy" OnConfirm="ChangeRoleAsync" OnCancel="() => _selected = null" />
+}
+
+@code {
+    private List<UserResponse>? _users;
+    private UserResponse? _selected;
+    private UserRole TargetRole => _selected?.Role == UserRole.Student ? UserRole.Teacher : UserRole.Student;
+    private string _search = "";
+    private string? _error;
+    private string? _message;
+    private bool _busy;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private bool Matches(UserResponse user) =>
+        $"{user.FirstName} {user.LastName} {user.Email}".Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    private async Task LoadAsync()
+    {
+        _busy = true;
+        _message = _error = null;
+        _users = null;
+        try
+        {
+            _users = await Api.GetAsync<List<UserResponse>>("api/users") ?? [];
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ChangeRoleAsync()
+    {
+        if (_busy || _selected is null || _users is null)
+            return;
+
+        _busy = true;
+        _message = _error = null;
+        try
+        {
+            var updated = await Api.PutAsync<UserResponse>($"api/users/{_selected.Id}/role", new { Role = TargetRole });
+            if (updated is null)
+                return;
+            _users[_users.IndexOf(_selected)] = updated;
+            _message = $"Konto {updated.Email} ma teraz rolę „{EnumLabels.Label(updated.Role)}”.";
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _selected = null;
+            _busy = false;
+        }
+    }
+}

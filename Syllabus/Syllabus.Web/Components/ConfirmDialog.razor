@@ -17,8 +17,8 @@
                     <button type="button" class="btn btn-outline-secondary" disabled="@IsBusy" @onclick="OnCancel">
                         Anuluj
                     </button>
-                    <button type="button" class="btn btn-danger" disabled="@IsBusy" @onclick="OnConfirm">
-                        @(IsBusy ? "Usuwanie..." : ConfirmText)
+                    <button type="button" class="btn @(IsPrimary ? "btn-primary" : "btn-danger")" disabled="@IsBusy" @onclick="OnConfirm">
+                        @(IsBusy ? "Trwa operacja..." : ConfirmText)
                     </button>
                 </div>
             </div>
@@ -27,13 +27,15 @@
 }
 
 @code {
+    [Parameter] public bool IsPrimary { get; set; }
+
     [Parameter] public bool Visible { get; set; }
 
     [Parameter] public string Title { get; set; } = "Potwierdzenie";
 
-    [Parameter] public string Message { get; set; } = "Czy na pewno chcesz kontynuowaæ?";
+    [Parameter] public string Message { get; set; } = "Czy na pewno chcesz kontynuowaÄ‡?";
 
-    [Parameter] public string ConfirmText { get; set; } = "Usuñ";
+    [Parameter] public string ConfirmText { get; set; } = "UsuÅ„";
 
     [Parameter] public bool IsBusy { get; set; }
 

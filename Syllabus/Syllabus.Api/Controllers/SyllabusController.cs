@@ -8,7 +8,7 @@ using Syllabus.Api.Responses;
 
 namespace Syllabus.Api.Controllers
 {
-    /// <summary>Udostêpnia operacje dotycz¹ce sylabusów.</summary>
+    /// <summary>UdostÄ™pnia operacje dotyczÄ…ce sylabusÃ³w.</summary>
     [ApiController]
     [Route("api/syllabuses")]
     public sealed class SyllabusController : ControllerBase
@@ -21,10 +21,11 @@ namespace Syllabus.Api.Controllers
         }
 
         /// <summary>Pobiera wszystkie sylabusy.</summary>
+        [SessionAuthorize]
         [HttpGet("get-syllabuses")]
         public async Task<ActionResult<IEnumerable<CreateSyllabusResponse>>> GetAll()
         {
-            var syllabuses = await _db.Syllabuses
+            var syllabuses = await _db.VisibleSyllabuses(HttpContext)
                 .AsNoTracking()
                 .OrderBy(syllabus => syllabus.Id)
                 .Select(syllabus => new CreateSyllabusResponse
@@ -48,10 +49,11 @@ namespace Syllabus.Api.Controllers
         }
 
         /// <summary>Pobiera sylabus po identyfikatorze.</summary>
+        [SessionAuthorize]
         [HttpGet("{id:int}")]
         public async Task<ActionResult<CreateSyllabusResponse>> GetById(int id)
         {
-            var syllabus = await _db.Syllabuses
+            var syllabus = await _db.VisibleSyllabuses(HttpContext)
                 .AsNoTracking()
                 .FirstOrDefaultAsync(syllabus => syllabus.Id == id);
 
@@ -83,7 +85,7 @@ namespace Syllabus.Api.Controllers
             {
                 return Unauthorized(new DefaultException
                 {
-                    Message = "U¿ytkownik nie istnieje."
+                    Message = "UÅ¼ytkownik nie istnieje."
                 });
             }
 
@@ -93,7 +95,7 @@ namespace Syllabus.Api.Controllers
                 return StatusCode(StatusCodes.Status403Forbidden,
                     new DefaultException
                     {
-                        Message = "Tylko nauczyciel lub administrator mo¿e utworzyæ sylabus."
+                        Message = "Tylko nauczyciel lub administrator moÅ¼e utworzyÄ‡ sylabus."
                     });
             }
 
@@ -102,7 +104,7 @@ namespace Syllabus.Api.Controllers
             {
                 return BadRequest(new DefaultException
                 {
-                    Message = "Nieprawid³owy poziom lub profil studiów."
+                    Message = "NieprawidÅ‚owy poziom lub profil studiÃ³w."
                 });
             }
 
@@ -124,7 +126,7 @@ namespace Syllabus.Api.Controllers
             {
                 return BadRequest(new DefaultException
                 {
-                    Message = "Nie znaleziono wskazanego kierunku studiów."
+                    Message = "Nie znaleziono wskazanego kierunku studiÃ³w."
                 });
             }
 
@@ -140,7 +142,7 @@ namespace Syllabus.Api.Controllers
             {
                 return Conflict(new DefaultException
                 {
-                    Message = "Sylabus dla podanych danych ju¿ istnieje."
+                    Message = "Sylabus dla podanych danych juÅ¼ istnieje."
                 });
             }
 
@@ -175,7 +177,7 @@ namespace Syllabus.Api.Controllers
             return Ok(MapResponse(syllabus));
         }
 
-        /// <summary>Aktualizuje istniej¹cy sylabus.</summary>
+        /// <summary>Aktualizuje istniejÄ…cy sylabus.</summary>
         [HttpPut("{id:int}")]
         [SessionAuthorize]
         public async Task<ActionResult<CreateSyllabusResponse>> Update(
@@ -193,7 +195,7 @@ namespace Syllabus.Api.Controllers
             {
                 return Unauthorized(new DefaultException
                 {
-                    Message = "U¿ytkownik nie istnieje."
+                    Message = "UÅ¼ytkownik nie istnieje."
                 });
             }
 
@@ -203,12 +205,15 @@ namespace Syllabus.Api.Controllers
                 return StatusCode(StatusCodes.Status403Forbidden,
                     new DefaultException
                     {
-                        Message = "Tylko nauczyciel lub administrator mo¿e edytowaæ sylabus."
+                        Message = "Tylko nauczyciel lub administrator moÅ¼e edytowaÄ‡ sylabus."
                     });
             }
 
             var syllabus = await _db.Syllabuses
                 .FirstOrDefaultAsync(syllabus => syllabus.Id == id);
+
+            if (syllabus?.Status == SyllabusStatus.Archived)
+                return Conflict(new DefaultException { Message = "Zarchiwizowany sylabus jest tylko do odczytu." });
 
             if (syllabus is null)
             {
@@ -223,7 +228,7 @@ namespace Syllabus.Api.Controllers
             {
                 return BadRequest(new DefaultException
                 {
-                    Message = "Nieprawid³owy poziom lub profil studiów."
+                    Message = "NieprawidÅ‚owy poziom lub profil studiÃ³w."
                 });
             }
 
@@ -245,7 +250,7 @@ namespace Syllabus.Api.Controllers
             {
                 return BadRequest(new DefaultException
                 {
-                    Message = "Nie znaleziono wskazanego kierunku studiów."
+                    Message = "Nie znaleziono wskazanego kierunku studiÃ³w."
                 });
             }
 
@@ -262,7 +267,7 @@ namespace Syllabus.Api.Controllers
             {
                 return Conflict(new DefaultException
                 {
-                    Message = "Sylabus dla podanych danych ju¿ istnieje."
+                    Message = "Sylabus dla podanych danych juÅ¼ istnieje."
                 });
             }
 
@@ -308,7 +313,7 @@ namespace Syllabus.Api.Controllers
             {
                 return Unauthorized(new DefaultException
                 {
-                    Message = "U¿ytkownik nie istnieje."
+                    Message = "UÅ¼ytkownik nie istnieje."
                 });
             }
 
@@ -318,7 +323,7 @@ namespace Syllabus.Api.Controllers
                 return StatusCode(StatusCodes.Status403Forbidden,
                     new DefaultException
                     {
-                        Message = "Tylko nauczyciel lub administrator mo¿e usun¹æ sylabus."
+                        Message = "Tylko nauczyciel lub administrator moÅ¼e usunÄ…Ä‡ sylabus."
                     });
             }
 
@@ -333,6 +338,9 @@ namespace Syllabus.Api.Controllers
                 });
             }
 
+            if (syllabus.Status != SyllabusStatus.Draft)
+                return Conflict(new DefaultException { Message = "UsunÄ…Ä‡ moÅ¼na tylko wersjÄ™ roboczÄ… sylabusa." });
+
             _db.Syllabuses.Remove(syllabus);
 
             try
@@ -343,14 +351,72 @@ namespace Syllabus.Api.Controllers
             {
                 return Conflict(new DefaultException
                 {
-                    Message = "Nie mo¿na usun¹æ sylabusa, poniewa¿ posiada powi¹zane dane."
+                    Message = "Nie moÅ¼na usunÄ…Ä‡ sylabusa, poniewaÅ¼ posiada powiÄ…zane dane."
                 });
             }
 
             return NoContent();
         }
 
-        /// <summary>Mapuje model sylabusa na odpowiedŸ API.</summary>
+        [HttpPost("{id:int}/publish")]
+        [SessionAuthorize]
+        public Task<ActionResult<CreateSyllabusResponse>> Publish(int id) =>
+            ChangeStatusAsync(id, SyllabusStatus.Draft, SyllabusStatus.Published);
+
+        [HttpPost("{id:int}/archive")]
+        [SessionAuthorize]
+        public Task<ActionResult<CreateSyllabusResponse>> Archive(int id) =>
+            ChangeStatusAsync(id, SyllabusStatus.Published, SyllabusStatus.Archived);
+
+        private async Task<ActionResult<CreateSyllabusResponse>> ChangeStatusAsync(
+            int id, SyllabusStatus expected, SyllabusStatus target)
+        {
+            int userId = (int)HttpContext.Items[SessionAuthorizationMiddleware.UserIdKey]!;
+            var user = await _db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == userId);
+            if (user is null)
+                return Unauthorized();
+            if (user.Role is not (UserRole.Teacher or UserRole.Administrator))
+                return StatusCode(StatusCodes.Status403Forbidden, new DefaultException
+                {
+                    Message = "Tylko nauczyciel lub administrator moÅ¼e zmieniÄ‡ status sylabusa."
+                });
+
+            var syllabus = await _db.Syllabuses.SingleOrDefaultAsync(s => s.Id == id);
+            if (syllabus is null)
+                return NotFound(new DefaultException { Message = "Nie znaleziono sylabusa." });
+            if (syllabus.Status != expected)
+                return Conflict(new DefaultException
+                {
+                    Message = expected == SyllabusStatus.Draft
+                        ? "OpublikowaÄ‡ moÅ¼na tylko wersjÄ™ roboczÄ… sylabusa."
+                        : "ZarchiwizowaÄ‡ moÅ¼na tylko opublikowany sylabus."
+                });
+
+            if (target == SyllabusStatus.Published &&
+                (syllabus.SubjectId <= 0 || syllabus.FieldOfStudyId <= 0 ||
+                 string.IsNullOrWhiteSpace(syllabus.OrganizationalUnit) ||
+                 string.IsNullOrWhiteSpace(syllabus.TeachingLanguage) ||
+                 string.IsNullOrWhiteSpace(syllabus.AcademicYear) ||
+                 syllabus.Semester < 1 || syllabus.EctsCredits < 0 ||
+                 !Enum.IsDefined(syllabus.DegreeLevel) || !Enum.IsDefined(syllabus.StudyProfile)))
+                return BadRequest(new DefaultException { Message = "Przed publikacjÄ… uzupeÅ‚nij dane podstawowe sylabusa." });
+
+            syllabus.Status = target;
+            syllabus.UpdatedByUserId = userId;
+            syllabus.UpdatedAt = DateTime.UtcNow;
+            try
+            {
+                await _db.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return Conflict(new DefaultException { Message = "Status sylabusa zmieniÅ‚ siÄ™. OdÅ›wieÅ¼ stronÄ™." });
+            }
+
+            return Ok(MapResponse(syllabus));
+        }
+
+        /// <summary>Mapuje model sylabusa na odpowiedÅº API.</summary>
         private static CreateSyllabusResponse MapResponse(
             Models.Syllabus syllabus)
         {

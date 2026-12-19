@@ -3,7 +3,6 @@
 @using Syllabus.Web.Helpers
 @using Syllabus.Web.Responses
 @inject ApiClient Api
-@inject IJSRuntime JS
 
 <PageTitle>Wydruk sylabusa</PageTitle>
 
@@ -15,36 +14,38 @@
     .print-sheet .meta-table th { width: 35%; }
 
     @@media print {
-        body * { visibility: hidden; }
-        .print-sheet, .print-sheet * { visibility: visible; }
-        .print-sheet { position: absolute; left: 0; top: 0; width: 100%; }
-        .no-print { display: none !important; }
+        .sidebar, main > .top-row, .no-print, #blazor-error-ui { display: none !important; }
+        .page, main, article.content {
+            display: block;
+            min-height: 0;
+            max-width: none;
+            padding: 0 !important;
+        }
+        .print-sheet { overflow-wrap: anywhere; }
+        .print-sheet h2 { break-after: avoid; }
+        .print-sheet tr { break-inside: avoid; }
         @@page { margin: 15mm; }
     }
 </style>
 
 <div class="no-print mb-3 d-flex flex-wrap gap-2">
-    <a class="btn btn-outline-secondary" href="syllabuses/@Id">&larr; WrÛÊ do sylabusa</a>
-    <button type="button" class="btn btn-primary" @onclick="PrintAsync" disabled="@(_syllabus is null)">Drukuj / zapisz jako PDF</button>
+    <a class="btn btn-outline-secondary" href="syllabuses/@Id">&larr; Wr√≥ƒá do sylabusa</a>
+    <button type="button" class="btn btn-primary" onclick="window.print()" disabled="@(_syllabus is null)">Drukuj / zapisz jako PDF</button>
 </div>
 
 @if (_error is not null)
 {
     <div class="alert alert-danger no-print">
         <div>@_error</div>
-        <button type="button" class="btn btn-outline-danger btn-sm mt-2" @onclick="LoadAsync">SprÛbuj ponownie</button>
+        <button type="button" class="btn btn-outline-danger btn-sm mt-2" @onclick="LoadAsync">Spr√≥buj ponownie</button>
     </div>
 }
 else if (_syllabus is null)
 {
-    <p class="text-muted no-print">£adowanie...</p>
+    <p class="text-muted no-print">≈Åadowanie...</p>
 }
 else
 {
-    <div class="alert alert-info no-print">
-        W oknie drukowania wybierz miejsce docelowe ÑZapisz jako PDF". Pola opisowe (cele, literatura i inne) nie sπ pobierane z serwera, wiÍc nie ma ich w wydruku.
-    </div>
-
     <div class="print-sheet">
         <h1 class="h3 mb-0">@_subject?.NamePl</h1>
         <div class="text-muted mb-3">@_subject?.NameEn</div>
@@ -55,21 +56,21 @@ else
                 <tr><th>Kod przedmiotu</th><td>@_subject?.Code</td></tr>
                 <tr><th>Kierunek</th><td>@_fieldOfStudy?.Name</td></tr>
                 <tr><th>Jednostka organizacyjna</th><td>@_syllabus.OrganizationalUnit</td></tr>
-                <tr><th>Poziom studiÛw</th><td>@(EnumLabels.Label<DegreeLevel>(_syllabus.DegreeLevel))</td></tr>
-                <tr><th>Profil studiÛw</th><td>@(EnumLabels.Label<StudyProfile>(_syllabus.StudyProfile))</td></tr>
+                <tr><th>Poziom studi√≥w</th><td>@(EnumLabels.Label<DegreeLevel>(_syllabus.DegreeLevel))</td></tr>
+                <tr><th>Profil studi√≥w</th><td>@(EnumLabels.Label<StudyProfile>(_syllabus.StudyProfile))</td></tr>
                 <tr><th>Rok akademicki</th><td>@_syllabus.AcademicYear</td></tr>
                 <tr><th>Semestr</th><td>@_syllabus.Semester</td></tr>
                 <tr><th>Punkty ECTS</th><td>@_syllabus.EctsCredits.ToString("0.##")</td></tr>
-                <tr><th>JÍzyk zajÍÊ</th><td>@_syllabus.TeachingLanguage</td></tr>
-                <tr><th>Rodzaj przedmiotu</th><td>@(_syllabus.IsElective ? "Do wyboru" : "Obowiπzkowy")</td></tr>
+                <tr><th>Jƒôzyk zajƒôƒá</th><td>@_syllabus.TeachingLanguage</td></tr>
+                <tr><th>Rodzaj przedmiotu</th><td>@(_syllabus.IsElective ? "Do wyboru" : "ObowiƒÖzkowy")</td></tr>
                 <tr><th>Status</th><td>@(EnumLabels.Label<SyllabusStatus>(_syllabus.Status))</td></tr>
             </tbody>
         </table>
 
-        <h2>Efekty uczenia siÍ</h2>
+        <h2>Efekty uczenia siƒô</h2>
         @if (_outcomes.Count == 0)
         {
-            <p>Brak efektÛw uczenia siÍ.</p>
+            <p>Brak efekt√≥w uczenia siƒô.</p>
         }
         else
         {
@@ -78,7 +79,7 @@ else
                     <tr>
                         <th>Symbol</th>
                         <th>Kategoria</th>
-                        <th>TreúÊ</th>
+                        <th>Tre≈õƒá</th>
                         <th>Kody kierunkowe</th>
                         <th>Weryfikacja</th>
                     </tr>
@@ -98,10 +99,10 @@ else
             </table>
         }
 
-        <h2>ZajÍcia</h2>
+        <h2>Zajƒôcia</h2>
         @if (_classes.Count == 0)
         {
-            <p>Brak zajÍÊ.</p>
+            <p>Brak zajƒôƒá.</p>
         }
         else
         {
@@ -109,7 +110,7 @@ else
                 <thead>
                     <tr>
                         <th>Rodzaj</th>
-                        <th>Forma studiÛw</th>
+                        <th>Forma studi√≥w</th>
                         <th>Godziny</th>
                         <th>Tematy</th>
                     </tr>
@@ -128,18 +129,18 @@ else
             </table>
         }
 
-        <h2>Nak≥ad pracy studenta</h2>
+        <h2>Nak≈Çad pracy studenta</h2>
         @if (_workloads.Count == 0)
         {
-            <p>Brak pozycji nak≥adu pracy.</p>
+            <p>Brak pozycji nak≈Çadu pracy.</p>
         }
         else
         {
             <table>
                 <thead>
                     <tr>
-                        <th>Forma studiÛw</th>
-                        <th>AktywnoúÊ</th>
+                        <th>Forma studi√≥w</th>
+                        <th>Aktywno≈õƒá</th>
                         <th>Godziny</th>
                     </tr>
                 </thead>
@@ -160,9 +161,9 @@ else
         <table>
             <thead>
                 <tr>
-                    <th>Forma studiÛw</th>
-                    <th>Godziny zajÍÊ</th>
-                    <th>Nak≥ad pracy studenta</th>
+                    <th>Forma studi√≥w</th>
+                    <th>Godziny zajƒôƒá</th>
+                    <th>Nak≈Çad pracy studenta</th>
                 </tr>
             </thead>
             <tbody>
@@ -239,10 +240,5 @@ else
         {
             _error = ex.Message;
         }
-    }
-
-    private async Task PrintAsync()
-    {
-        await JS.InvokeVoidAsync("print");
     }
 }

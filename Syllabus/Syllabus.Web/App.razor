@@ -1,10 +1,19 @@
-﻿@inject SessionService Session
+@using Syllabus.Web.Pages
+@inject SessionService Session
 
 @if (_loaded)
 {
     <Router AppAssembly="@typeof(App).Assembly">
         <Found Context="routeData">
-            <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
+            @if (Session.IsLoggedIn && ((!Session.CanManage && !StudentPages.Contains(routeData.PageType))
+                || (routeData.PageType == typeof(Users) && !Session.IsAdministrator)))
+            {
+                <Home />
+            }
+            else
+            {
+                <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
+            }
             <FocusOnNavigate RouteData="@routeData" Selector="h1" />
         </Found>
         <NotFound>
@@ -17,6 +26,8 @@
 }
 
 @code {
+    private static readonly HashSet<Type> StudentPages =
+        [typeof(Home), typeof(Syllabuses), typeof(SyllabusDetails), typeof(SyllabusPrint)];
     private bool _loaded;
 
     protected override async Task OnInitializedAsync()

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -17,7 +17,7 @@ public class LearningOutcomeControllerTests : ControllerTestBase
 	{
 		// Arrange
 		var row = SeedLearningOutcome();
-		var controller = new LearningOutcomeController(db);
+		var controller = AsTeacher(new LearningOutcomeController(db));
 
 		// Act
 		var result = await controller.GetAll();
@@ -34,7 +34,7 @@ public class LearningOutcomeControllerTests : ControllerTestBase
 	{
 		// Arrange
 		var row = SeedLearningOutcome();
-		var controller = new LearningOutcomeController(db);
+		var controller = AsTeacher(new LearningOutcomeController(db));
 
 		// Act
 		var result = await controller.GetById(row.Id);

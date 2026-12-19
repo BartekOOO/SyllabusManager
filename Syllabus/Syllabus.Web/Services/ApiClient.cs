@@ -25,7 +25,7 @@ namespace Syllabus.Web.Services
             return await response.Content.ReadFromJsonAsync<T>();
         }
 
-        public async Task<T?> PostAsync<T>(string url, object body)
+        public async Task<T?> PostAsync<T>(string url, object? body = null)
         {
             using HttpResponseMessage response = await SendAsync(HttpMethod.Post, url, body);
             return await response.Content.ReadFromJsonAsync<T>();

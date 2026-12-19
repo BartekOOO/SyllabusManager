@@ -19,7 +19,7 @@ namespace Syllabus.Api.Controllers
             _db = db;
         }
 
-        // Pobieranie wszystkich kierunk�w
+        // Pobieranie wszystkich kierunków
         [HttpGet]
         public async Task<ActionResult<IEnumerable<FieldOfStudyResponse>>> GetAll()
         {
@@ -74,7 +74,10 @@ namespace Syllabus.Api.Controllers
 
             if (user.Role != Enums.UserRole.Teacher &&
                 user.Role != Enums.UserRole.Administrator)
-                return Forbid();
+                return StatusCode(StatusCodes.Status403Forbidden, new DefaultException
+                {
+                    Message = "Kierunkami studiów może zarządzać tylko nauczyciel lub administrator."
+                });
 
             string name = request.Name.Trim();
 
@@ -85,7 +88,7 @@ namespace Syllabus.Api.Controllers
                 .AnyAsync(x => x.Name == name);
 
             if (exists)
-                return Conflict("Kierunek o podanej nazwie ju� istnieje.");
+                return Conflict("Kierunek o podanej nazwie już istnieje.");
 
             var field = new FieldOfStudy
             {
@@ -126,7 +129,10 @@ namespace Syllabus.Api.Controllers
 
             if (user.Role != Enums.UserRole.Teacher &&
                 user.Role != Enums.UserRole.Administrator)
-                return Forbid();
+                return StatusCode(StatusCodes.Status403Forbidden, new DefaultException
+                {
+                    Message = "Kierunkami studiów może zarządzać tylko nauczyciel lub administrator."
+                });
 
             var field = await _db.FieldsOfStudy
                 .FirstOrDefaultAsync(x => x.Id == id);
@@ -143,7 +149,7 @@ namespace Syllabus.Api.Controllers
                 .AnyAsync(x => x.Name == name && x.Id != id);
 
             if (exists)
-                return Conflict("Kierunek o podanej nazwie ju� istnieje.");
+                return Conflict("Kierunek o podanej nazwie już istnieje.");
 
             field.Name = name;
 
@@ -173,7 +179,10 @@ namespace Syllabus.Api.Controllers
 
             if (user.Role != Enums.UserRole.Teacher &&
                 user.Role != Enums.UserRole.Administrator)
-                return Forbid();
+                return StatusCode(StatusCodes.Status403Forbidden, new DefaultException
+                {
+                    Message = "Kierunkami studiów może zarządzać tylko nauczyciel lub administrator."
+                });
 
             var field = await _db.FieldsOfStudy
                 .FirstOrDefaultAsync(x => x.Id == id);
@@ -186,7 +195,7 @@ namespace Syllabus.Api.Controllers
 
             if (isUsed)
                 return Conflict(
-                    "Nie mo�na usun�� kierunku, poniewa� jest przypisany do sylabus�w.");
+                    "Nie można usunąć kierunku, ponieważ jest przypisany do sylabusów.");
 
             _db.FieldsOfStudy.Remove(field);
             await _db.SaveChangesAsync();

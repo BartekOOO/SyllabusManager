@@ -29,10 +29,12 @@
         <ValidationMessage For="() => _request.Password" />
     </div>
 
-    <button type="submit" class="btn btn-primary w-100" disabled="@_busy">
+    <button type="submit" class="btn btn-primary w-100 mb-3" disabled="@_busy">
         @(_busy ? "Logowanie..." : "Zaloguj się")
     </button>
 </EditForm>
+
+<div class="text-center">Nie masz konta? <a href="register">Zarejestruj się</a></div>
 
 @code {
     private readonly LoginRequest _request = new();

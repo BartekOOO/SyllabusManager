@@ -10,13 +10,13 @@
 <PageTitle>@(IsEdit ? "Edycja sylabusa" : "Nowy sylabus")</PageTitle>
 
 <div class="mb-3">
-    <a href="syllabuses">&larr; WrÛÊ do listy sylabusÛw</a>
+    <a href="syllabuses">&larr; Wr√≥ƒá do listy sylabus√≥w</a>
 </div>
 
 <div class="page-header">
     <div>
        <h1>@(IsEdit ? "Edycja sylabusa" : "Nowy sylabus")</h1>
-        <p class="page-subtitle">@(IsEdit ? "ZmieÒ dane i zapisz." : "Wype≥nij dane. Sylabus zostanie zapisany jako wersja robocza.")</p>
+        <p class="page-subtitle">@(IsEdit ? "Zmie≈Ñ dane i zapisz." : "Wype≈Çnij dane. Sylabus zostanie zapisany jako wersja robocza.")</p>
     </div>
 </div>
 
@@ -24,12 +24,12 @@
 {
     <div class="alert alert-danger">
         <div>@_loadError</div>
-        <button type="button" class="btn btn-outline-danger btn-sm mt-2" @onclick="LoadAsync">SprÛbuj ponownie</button>
+        <button type="button" class="btn btn-outline-danger btn-sm mt-2" @onclick="LoadAsync">Spr√≥buj ponownie</button>
     </div>
 }
 else if (!_loaded)
 {
-    <p class="text-muted">£adowanie...</p>
+    <p class="text-muted">≈Åadowanie...</p>
 }
 else
 {
@@ -40,7 +40,7 @@ else
     @if (IsEdit)
     {
         <div class="alert alert-warning">
-            Pola z sekcji ÑOpis przedmiotu" nie sπ pobierane z serwera, wiÍc sπ puste. Zapis wyczyúci ich dotychczasowπ treúÊ, dlatego wype≥nij je ponownie.
+            Pola z sekcji ‚ÄûOpis przedmiotu" nie sƒÖ pobierane z serwera, wiƒôc sƒÖ puste. Zapis wyczy≈õci ich dotychczasowƒÖ tre≈õƒá, dlatego wype≈Çnij je ponownie.
         </div>
     }
     <EditForm Model="_request" OnValidSubmit="SubmitAsync">
@@ -80,12 +80,12 @@ else
                     </div>
 
                     <div class="col-md-6">
-                        <label class="form-label" for="language">JÍzyk zajÍÊ</label>
+                        <label class="form-label" for="language">Jƒôzyk zajƒôƒá</label>
                         <InputText id="language" class="form-control" @bind-Value="_request.TeachingLanguage" />
                     </div>
 
                     <div class="col-md-6">
-                        <label class="form-label" for="degreeLevel">Poziom studiÛw</label>
+                        <label class="form-label" for="degreeLevel">Poziom studi√≥w</label>
                         <InputSelect id="degreeLevel" class="form-select" @bind-Value="_request.DegreeLevel">
                             @foreach (DegreeLevel level in Enum.GetValues<DegreeLevel>())
                             {
@@ -95,7 +95,7 @@ else
                     </div>
 
                     <div class="col-md-6">
-                        <label class="form-label" for="studyProfile">Profil studiÛw</label>
+                        <label class="form-label" for="studyProfile">Profil studi√≥w</label>
                         <InputSelect id="studyProfile" class="form-select" @bind-Value="_request.StudyProfile">
                             @foreach (StudyProfile profile in Enum.GetValues<StudyProfile>())
                             {
@@ -135,7 +135,7 @@ else
 
                 <div class="row g-3">
                     <div class="col-12">
-                        <label class="form-label" for="instructors">Prowadzπcy</label>
+                        <label class="form-label" for="instructors">ProwadzƒÖcy</label>
                         <InputTextArea id="instructors" class="form-control" rows="2" @bind-Value="_request.InstructorsDescription" />
                     </div>
 
@@ -145,7 +145,7 @@ else
                     </div>
 
                     <div class="col-12">
-                        <label class="form-label" for="prerequisites">Wymagania wstÍpne</label>
+                        <label class="form-label" for="prerequisites">Wymagania wstƒôpne</label>
                         <InputTextArea id="prerequisites" class="form-control" rows="2" @bind-Value="_request.Prerequisites" />
                     </div>
 
@@ -165,7 +165,7 @@ else
                     </div>
 
                     <div class="col-md-6">
-                        <label class="form-label" for="additionalLiterature">Literatura uzupe≥niajπca</label>
+                        <label class="form-label" for="additionalLiterature">Literatura uzupe≈ÇniajƒÖca</label>
                         <InputTextArea id="additionalLiterature" class="form-control" rows="4" @bind-Value="_request.AdditionalLiterature" />
                     </div>
 
@@ -234,10 +234,16 @@ else
                     return;
                 }
 
+                if (syllabus.Status == nameof(SyllabusStatus.Archived))
+                {
+                    Navigation.NavigateTo($"syllabuses/{Id}", replace: true);
+                    return;
+                }
+
                 Enum.TryParse(syllabus.DegreeLevel, out DegreeLevel degreeLevel);
                 Enum.TryParse(syllabus.StudyProfile, out StudyProfile studyProfile);
 
-                // API nie zwraca pÛl opisowych, wiÍc zostajπ puste
+                // API nie zwraca p√≥l opisowych, wiƒôc zostajƒÖ puste
                 _request = new CreateSyllabusRequest
                 {
                     SubjectId = syllabus.SubjectId,

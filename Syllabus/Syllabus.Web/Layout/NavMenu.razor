@@ -1,4 +1,5 @@
-﻿<div class="top-row ps-3 navbar navbar-dark">
+@inject SessionService Session
+<div class="top-row ps-3 navbar navbar-dark">
     <div class="container-fluid">
         <a class="navbar-brand" href="">Sylabusy</a>
         <button title="Menu" class="navbar-toggler" @onclick="ToggleNavMenu">
@@ -14,16 +15,30 @@
                 <span class="bi bi-list-nav-menu" aria-hidden="true"></span> Sylabusy
             </NavLink>
         </div>
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="subjects">
-                <span class="bi bi-book-nav-menu" aria-hidden="true"></span> Przedmioty
-            </NavLink>
-        </div>
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="fields-of-study">
-                <span class="bi bi-cap-nav-menu" aria-hidden="true"></span> Kierunki
-            </NavLink>
-        </div>
+        @if (Session.CanManage)
+        {
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="subjects">
+                    <span class="bi bi-book-nav-menu" aria-hidden="true"></span> Przedmioty
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="fields-of-study">
+                    <span class="bi bi-cap-nav-menu" aria-hidden="true"></span> Kierunki
+                </NavLink>
+            </div>
+        }
+        @if (Session.IsAdministrator)
+        {
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="users">
+                    <svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <circle cx="9" cy="7" r="4" />
+                        <path d="M2 21v-2a7 6 0 0 1 14 0v2M16 3a4 4 0 0 1 0 8M18 14q4 1 4 6" />
+                    </svg> Użytkownicy
+                </NavLink>
+            </div>
+        }
     </nav>
 </div>
 

@@ -1,0 +1,103 @@
+@page "/register"
+@layout AuthLayout
+@inject ApiClient Api
+@inject SessionService Session
+@inject NavigationManager Navigation
+
+<PageTitle>Rejestracja</PageTitle>
+
+<h1>Rejestracja</h1>
+
+@if (_registered)
+{
+    <div class="alert alert-success" role="status">Konto zostało utworzone. Możesz się teraz zalogować.</div>
+    <a class="btn btn-primary w-100" href="login">Przejdź do logowania</a>
+}
+else
+{
+    <p class="text-center text-muted mb-4">Utwórz konto studenta</p>
+
+    <EditForm Model="_request" OnValidSubmit="RegisterAsync">
+        <DataAnnotationsValidator />
+
+        <div class="mb-3">
+            <label class="form-label" for="firstName">Imię</label>
+            <InputText id="firstName" class="form-control" autocomplete="given-name" @bind-Value="_request.FirstName" />
+            <ValidationMessage For="() => _request.FirstName" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="lastName">Nazwisko</label>
+            <InputText id="lastName" class="form-control" autocomplete="family-name" @bind-Value="_request.LastName" />
+            <ValidationMessage For="() => _request.LastName" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="email">Adres e-mail</label>
+            <InputText id="email" type="email" class="form-control" autocomplete="username" @bind-Value="_request.Email" />
+            <ValidationMessage For="() => _request.Email" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="password">Hasło</label>
+            <InputText id="password" type="password" class="form-control" autocomplete="new-password" @bind-Value="_request.Password" />
+            <ValidationMessage For="() => _request.Password" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="confirmPassword">Powtórz hasło</label>
+            <InputText id="confirmPassword" type="password" class="form-control" autocomplete="new-password" @bind-Value="_request.ConfirmPassword" />
+            <ValidationMessage For="() => _request.ConfirmPassword" />
+        </div>
+
+        @if (_error is not null)
+        {
+            <div class="alert alert-danger" role="alert">@_error</div>
+        }
+
+        <button type="submit" class="btn btn-primary w-100 mb-3" disabled="@_busy">
+            @(_busy ? "Tworzenie konta..." : "Zarejestruj się")
+        </button>
+    </EditForm>
+
+    <div class="text-center">Masz już konto? <a href="login">Zaloguj się</a></div>
+}
+
+@code {
+    private readonly RegisterUserRequest _request = new();
+    private string? _error;
+    private bool _busy;
+    private bool _registered;
+
+    protected override void OnInitialized()
+    {
+        if (Session.IsLoggedIn)
+            Navigation.NavigateTo("", replace: true);
+    }
+
+    private async Task RegisterAsync()
+    {
+        if (_busy)
+            return;
+
+        _error = null;
+        _busy = true;
+        try
+        {
+            _request.FirstName = _request.FirstName.Trim();
+            _request.LastName = _request.LastName.Trim();
+            _request.Email = _request.Email.Trim();
+            await Api.PostAsync("api/users/register", _request);
+            _request.Password = _request.ConfirmPassword = string.Empty;
+            _registered = true;
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

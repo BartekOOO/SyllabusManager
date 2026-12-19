@@ -9,7 +9,7 @@ using Syllabus.Api.Responses;
 
 namespace Syllabus.Api.Controllers
 {
-    /// <summary>Udostêpnia operacje dotycz¹ce efektów uczenia siê.</summary>
+    /// <summary>UdostÄ™pnia operacje dotyczÄ…ce efektÃ³w uczenia siÄ™.</summary>
     [ApiController]
     [Route("api/learning-outcomes")]
     public sealed class LearningOutcomeController : ControllerBase
@@ -21,12 +21,15 @@ namespace Syllabus.Api.Controllers
             _db = db;
         }
 
-        /// <summary>Zwraca wszystkie efekty uczenia siê.</summary>
+        /// <summary>Zwraca wszystkie efekty uczenia siÄ™.</summary>
+        [SessionAuthorize]
         [HttpGet]
         public async Task<ActionResult<IEnumerable<LearningOutcomeResponse>>> GetAll()
         {
+            var visible = _db.VisibleSyllabuses(HttpContext);
             List<LearningOutcomeResponse> outcomes = await _db.LearningOutcomes
                 .AsNoTracking()
+                .Where(row => visible.Any(s => s.Id == row.SyllabusId))
                 .OrderBy(item => item.SyllabusId)
                 .ThenBy(item => item.Symbol)
                 .Select(item => new LearningOutcomeResponse
@@ -44,12 +47,15 @@ namespace Syllabus.Api.Controllers
             return Ok(outcomes);
         }
 
-        /// <summary>Zwraca efekt uczenia siê po ID.</summary>
+        /// <summary>Zwraca efekt uczenia siÄ™ po ID.</summary>
+        [SessionAuthorize]
         [HttpGet("{id:int}")]
         public async Task<ActionResult<LearningOutcomeResponse>> GetById(int id)
         {
+            var visible = _db.VisibleSyllabuses(HttpContext);
             var outcome = await _db.LearningOutcomes
                 .AsNoTracking()
+                .Where(row => visible.Any(s => s.Id == row.SyllabusId))
                 .Where(item => item.Id == id)
                 .Select(item => new LearningOutcomeResponse
                 {
@@ -66,13 +72,13 @@ namespace Syllabus.Api.Controllers
             if (outcome is null)
                 return NotFound(new DefaultException
                 {
-                    Message = "Nie znaleziono efektu uczenia siê."
+                    Message = "Nie znaleziono efektu uczenia siÄ™."
                 });
 
             return Ok(outcome);
         }
 
-        /// <summary>Dodaje nowy efekt uczenia siê.</summary>
+        /// <summary>Dodaje nowy efekt uczenia siÄ™.</summary>
         [HttpPost]
         [SessionAuthorize]
         public async Task<ActionResult<LearningOutcomeResponse>> Create(
@@ -88,7 +94,7 @@ namespace Syllabus.Api.Controllers
             if (user is null)
                 return Unauthorized(new DefaultException
                 {
-                    Message = "U¿ytkownik nie istnieje."
+                    Message = "UÅ¼ytkownik nie istnieje."
                 });
 
             if (user.Role != UserRole.Teacher &&
@@ -96,7 +102,7 @@ namespace Syllabus.Api.Controllers
                 return StatusCode(StatusCodes.Status403Forbidden,
                     new DefaultException
                     {
-                        Message = "Tylko nauczyciel lub administrator mo¿e dodaæ efekt uczenia siê."
+                        Message = "Tylko nauczyciel lub administrator moÅ¼e dodaÄ‡ efekt uczenia siÄ™."
                     });
 
             string symbol = request.Symbol?.Trim() ?? "";
@@ -111,13 +117,16 @@ namespace Syllabus.Api.Controllers
                 !Enum.IsDefined(request.Category))
                 return BadRequest(new DefaultException
                 {
-                    Message = "Podano nieprawid³owe dane efektu uczenia siê."
+                    Message = "Podano nieprawidÅ‚owe dane efektu uczenia siÄ™."
                 });
 
-            bool syllabusExists = await _db.Syllabuses
-                .AnyAsync(syllabus => syllabus.Id == request.SyllabusId);
+            var status = await _db.Syllabuses.Where(s => s.Id == request.SyllabusId)
+                .Select(s => (SyllabusStatus?)s.Status).SingleOrDefaultAsync();
 
-            if (!syllabusExists)
+            if (status == SyllabusStatus.Archived)
+                return Conflict(new DefaultException { Message = "Zarchiwizowany sylabus jest tylko do odczytu." });
+
+            if (status is null)
                 return BadRequest(new DefaultException
                 {
                     Message = "Podany sylabus nie istnieje."
@@ -131,7 +140,7 @@ namespace Syllabus.Api.Controllers
             if (outcomeExists)
                 return Conflict(new DefaultException
                 {
-                    Message = "Efekt uczenia siê o takim symbolu ju¿ istnieje dla tego sylabusa."
+                    Message = "Efekt uczenia siÄ™ o takim symbolu juÅ¼ istnieje dla tego sylabusa."
                 });
 
             var outcome = new LearningOutcome
@@ -164,7 +173,7 @@ namespace Syllabus.Api.Controllers
                 response);
         }
 
-        /// <summary>Edytuje istniej¹cy efekt uczenia siê.</summary>
+        /// <summary>Edytuje istniejÄ…cy efekt uczenia siÄ™.</summary>
         [HttpPut("{id:int}")]
         [SessionAuthorize]
         public async Task<ActionResult<LearningOutcomeResponse>> Update(
@@ -181,7 +190,7 @@ namespace Syllabus.Api.Controllers
             if (user is null)
                 return Unauthorized(new DefaultException
                 {
-                    Message = "U¿ytkownik nie istnieje."
+                    Message = "UÅ¼ytkownik nie istnieje."
                 });
 
             if (user.Role != UserRole.Teacher &&
@@ -189,7 +198,7 @@ namespace Syllabus.Api.Controllers
                 return StatusCode(StatusCodes.Status403Forbidden,
                     new DefaultException
                     {
-                        Message = "Tylko nauczyciel lub administrator mo¿e edytowaæ efekt uczenia siê."
+                        Message = "Tylko nauczyciel lub administrator moÅ¼e edytowaÄ‡ efekt uczenia siÄ™."
                     });
 
             var outcome = await _db.LearningOutcomes
@@ -198,7 +207,7 @@ namespace Syllabus.Api.Controllers
             if (outcome is null)
                 return NotFound(new DefaultException
                 {
-                    Message = "Nie znaleziono efektu uczenia siê."
+                    Message = "Nie znaleziono efektu uczenia siÄ™."
                 });
 
             string symbol = request.Symbol?.Trim() ?? "";
@@ -213,13 +222,18 @@ namespace Syllabus.Api.Controllers
                 !Enum.IsDefined(request.Category))
                 return BadRequest(new DefaultException
                 {
-                    Message = "Podano nieprawid³owe dane efektu uczenia siê."
+                    Message = "Podano nieprawidÅ‚owe dane efektu uczenia siÄ™."
                 });
 
-            bool syllabusExists = await _db.Syllabuses
-                .AnyAsync(syllabus => syllabus.Id == request.SyllabusId);
+            var status = await _db.Syllabuses.Where(s => s.Id == request.SyllabusId)
+                .Select(s => (SyllabusStatus?)s.Status).SingleOrDefaultAsync();
 
-            if (!syllabusExists)
+            if (status == SyllabusStatus.Archived ||
+                (outcome.SyllabusId != request.SyllabusId && await _db.Syllabuses.AnyAsync(
+                    s => s.Id == outcome.SyllabusId && s.Status == SyllabusStatus.Archived)))
+                return Conflict(new DefaultException { Message = "Zarchiwizowany sylabus jest tylko do odczytu." });
+
+            if (status is null)
                 return BadRequest(new DefaultException
                 {
                     Message = "Podany sylabus nie istnieje."
@@ -234,7 +248,7 @@ namespace Syllabus.Api.Controllers
             if (duplicateExists)
                 return Conflict(new DefaultException
                 {
-                    Message = "Efekt uczenia siê o takim symbolu ju¿ istnieje dla tego sylabusa."
+                    Message = "Efekt uczenia siÄ™ o takim symbolu juÅ¼ istnieje dla tego sylabusa."
                 });
 
             outcome.SyllabusId = request.SyllabusId;
@@ -258,7 +272,7 @@ namespace Syllabus.Api.Controllers
             });
         }
 
-        /// <summary>Usuwa efekt uczenia siê.</summary>
+        /// <summary>Usuwa efekt uczenia siÄ™.</summary>
         [HttpDelete("{id:int}")]
         [SessionAuthorize]
         public async Task<IActionResult> Delete(int id)
@@ -273,7 +287,7 @@ namespace Syllabus.Api.Controllers
             if (user is null)
                 return Unauthorized(new DefaultException
                 {
-                    Message = "U¿ytkownik nie istnieje."
+                    Message = "UÅ¼ytkownik nie istnieje."
                 });
 
             if (user.Role != UserRole.Teacher &&
@@ -281,7 +295,7 @@ namespace Syllabus.Api.Controllers
                 return StatusCode(StatusCodes.Status403Forbidden,
                     new DefaultException
                     {
-                        Message = "Tylko nauczyciel lub administrator mo¿e usun¹æ efekt uczenia siê."
+                        Message = "Tylko nauczyciel lub administrator moÅ¼e usunÄ…Ä‡ efekt uczenia siÄ™."
                     });
 
             var outcome = await _db.LearningOutcomes
@@ -290,8 +304,11 @@ namespace Syllabus.Api.Controllers
             if (outcome is null)
                 return NotFound(new DefaultException
                 {
-                    Message = "Nie znaleziono efektu uczenia siê."
+                    Message = "Nie znaleziono efektu uczenia siÄ™."
                 });
+
+            if (await _db.Syllabuses.AnyAsync(s => s.Id == outcome.SyllabusId && s.Status == SyllabusStatus.Archived))
+                return Conflict(new DefaultException { Message = "Zarchiwizowany sylabus jest tylko do odczytu." });
 
             _db.LearningOutcomes.Remove(outcome);
             await _db.SaveChangesAsync();

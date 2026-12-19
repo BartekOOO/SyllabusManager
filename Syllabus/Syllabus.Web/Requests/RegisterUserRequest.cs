@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace Syllabus.Web.Requests
 {
@@ -19,5 +20,10 @@ namespace Syllabus.Web.Requests
 
         [Required(ErrorMessage = "Podaj hasło.")]
         public string Password { get; set; } = string.Empty;
+
+        [JsonIgnore]
+        [Required(ErrorMessage = "Powtórz hasło.")]
+        [Compare(nameof(Password), ErrorMessage = "Hasła muszą być takie same.")]
+        public string ConfirmPassword { get; set; } = string.Empty;
     }
 }

@@ -9,7 +9,7 @@ using Syllabus.Api.Responses;
 
 namespace Syllabus.Api.Controllers
 {
-	/// <summary>Udostêpnia operacje dotycz¹ce rodzajów zajêæ w sylabusie.</summary>
+	/// <summary>UdostÄ™pnia operacje dotyczÄ…ce rodzajÃ³w zajÄ™Ä‡ w sylabusie.</summary>
 	[ApiController]
 	[Route("api/syllabus-classes")]
 	public sealed class SyllabusClassController : ControllerBase
@@ -21,12 +21,15 @@ namespace Syllabus.Api.Controllers
 			_db = db;
 		}
 
-		/// <summary>Zwraca wszystkie pozycje zajêæ.</summary>
+		/// <summary>Zwraca wszystkie pozycje zajÄ™Ä‡.</summary>
+		[SessionAuthorize]
 		[HttpGet]
 		public async Task<ActionResult<IEnumerable<SyllabusClassResponse>>> GetAll()
 		{
+			var visible = _db.VisibleSyllabuses(HttpContext);
 			List<SyllabusClassResponse> classes = await _db.SyllabusClasses
 				.AsNoTracking()
+				.Where(row => visible.Any(s => s.Id == row.SyllabusId))
 				.OrderBy(item => item.SyllabusId)
 				.ThenBy(item => item.ClassType)
 				.ThenBy(item => item.StudyMode)
@@ -44,12 +47,15 @@ namespace Syllabus.Api.Controllers
 			return Ok(classes);
 		}
 
-		/// <summary>Zwraca pozycjê zajêæ po ID.</summary>
+		/// <summary>Zwraca pozycjÄ™ zajÄ™Ä‡ po ID.</summary>
+		[SessionAuthorize]
 		[HttpGet("{id:int}")]
 		public async Task<ActionResult<SyllabusClassResponse>> GetById(int id)
 		{
+			var visible = _db.VisibleSyllabuses(HttpContext);
 			var item = await _db.SyllabusClasses
 				.AsNoTracking()
+				.Where(row => visible.Any(s => s.Id == row.SyllabusId))
 				.Where(item => item.Id == id)
 				.Select(item => new SyllabusClassResponse
 				{
@@ -65,13 +71,13 @@ namespace Syllabus.Api.Controllers
 			if (item is null)
 				return NotFound(new DefaultException
 				{
-					Message = "Nie znaleziono pozycji zajêæ."
+					Message = "Nie znaleziono pozycji zajÄ™Ä‡."
 				});
 
 			return Ok(item);
 		}
 
-		/// <summary>Dodaje now¹ pozycjê zajêæ.</summary>
+		/// <summary>Dodaje nowÄ… pozycjÄ™ zajÄ™Ä‡.</summary>
 		[HttpPost]
 		[SessionAuthorize]
 		public async Task<ActionResult<SyllabusClassResponse>> Create(
@@ -87,7 +93,7 @@ namespace Syllabus.Api.Controllers
 			if (user is null)
 				return Unauthorized(new DefaultException
 				{
-					Message = "U¿ytkownik nie istnieje."
+					Message = "UÅ¼ytkownik nie istnieje."
 				});
 
 			if (user.Role != UserRole.Teacher &&
@@ -95,7 +101,7 @@ namespace Syllabus.Api.Controllers
 				return StatusCode(StatusCodes.Status403Forbidden,
 					new DefaultException
 					{
-						Message = "Tylko nauczyciel lub administrator mo¿e dodaæ zajêcia."
+						Message = "Tylko nauczyciel lub administrator moÅ¼e dodaÄ‡ zajÄ™cia."
 					});
 
 			if (request.Hours <= 0 ||
@@ -103,13 +109,16 @@ namespace Syllabus.Api.Controllers
 				!Enum.IsDefined(request.StudyMode))
 				return BadRequest(new DefaultException
 				{
-					Message = "Podano nieprawid³owe dane zajêæ."
+					Message = "Podano nieprawidÅ‚owe dane zajÄ™Ä‡."
 				});
 
-			bool syllabusExists = await _db.Syllabuses
-				.AnyAsync(syllabus => syllabus.Id == request.SyllabusId);
+			var status = await _db.Syllabuses.Where(s => s.Id == request.SyllabusId)
+				.Select(s => (SyllabusStatus?)s.Status).SingleOrDefaultAsync();
 
-			if (!syllabusExists)
+			if (status == SyllabusStatus.Archived)
+				return Conflict(new DefaultException { Message = "Zarchiwizowany sylabus jest tylko do odczytu." });
+
+			if (status is null)
 				return BadRequest(new DefaultException
 				{
 					Message = "Podany sylabus nie istnieje."
@@ -124,7 +133,7 @@ namespace Syllabus.Api.Controllers
 			if (classExists)
 				return Conflict(new DefaultException
 				{
-					Message = "Taka pozycja zajêæ ju¿ istnieje dla tego sylabusa i formy studiów."
+					Message = "Taka pozycja zajÄ™Ä‡ juÅ¼ istnieje dla tego sylabusa i formy studiÃ³w."
 				});
 
 			var syllabusClass = new SyllabusClass
@@ -155,7 +164,7 @@ namespace Syllabus.Api.Controllers
 				response);
 		}
 
-		/// <summary>Edytuje istniej¹c¹ pozycjê zajêæ.</summary>
+		/// <summary>Edytuje istniejÄ…cÄ… pozycjÄ™ zajÄ™Ä‡.</summary>
 		[HttpPut("{id:int}")]
 		[SessionAuthorize]
 		public async Task<ActionResult<SyllabusClassResponse>> Update(
@@ -172,7 +181,7 @@ namespace Syllabus.Api.Controllers
 			if (user is null)
 				return Unauthorized(new DefaultException
 				{
-					Message = "U¿ytkownik nie istnieje."
+					Message = "UÅ¼ytkownik nie istnieje."
 				});
 
 			if (user.Role != UserRole.Teacher &&
@@ -180,7 +189,7 @@ namespace Syllabus.Api.Controllers
 				return StatusCode(StatusCodes.Status403Forbidden,
 					new DefaultException
 					{
-						Message = "Tylko nauczyciel lub administrator mo¿e edytowaæ zajêcia."
+						Message = "Tylko nauczyciel lub administrator moÅ¼e edytowaÄ‡ zajÄ™cia."
 					});
 
 			var syllabusClass = await _db.SyllabusClasses
@@ -189,7 +198,7 @@ namespace Syllabus.Api.Controllers
 			if (syllabusClass is null)
 				return NotFound(new DefaultException
 				{
-					Message = "Nie znaleziono pozycji zajêæ."
+					Message = "Nie znaleziono pozycji zajÄ™Ä‡."
 				});
 
 			if (request.Hours <= 0 ||
@@ -197,13 +206,18 @@ namespace Syllabus.Api.Controllers
 				!Enum.IsDefined(request.StudyMode))
 				return BadRequest(new DefaultException
 				{
-					Message = "Podano nieprawid³owe dane zajêæ."
+					Message = "Podano nieprawidÅ‚owe dane zajÄ™Ä‡."
 				});
 
-			bool syllabusExists = await _db.Syllabuses
-				.AnyAsync(syllabus => syllabus.Id == request.SyllabusId);
+			var status = await _db.Syllabuses.Where(s => s.Id == request.SyllabusId)
+				.Select(s => (SyllabusStatus?)s.Status).SingleOrDefaultAsync();
 
-			if (!syllabusExists)
+			if (status == SyllabusStatus.Archived ||
+				(syllabusClass.SyllabusId != request.SyllabusId && await _db.Syllabuses.AnyAsync(
+				    s => s.Id == syllabusClass.SyllabusId && s.Status == SyllabusStatus.Archived)))
+				return Conflict(new DefaultException { Message = "Zarchiwizowany sylabus jest tylko do odczytu." });
+
+			if (status is null)
 				return BadRequest(new DefaultException
 				{
 					Message = "Podany sylabus nie istnieje."
@@ -219,7 +233,7 @@ namespace Syllabus.Api.Controllers
 			if (duplicateExists)
 				return Conflict(new DefaultException
 				{
-					Message = "Taka pozycja zajêæ ju¿ istnieje dla tego sylabusa i formy studiów."
+					Message = "Taka pozycja zajÄ™Ä‡ juÅ¼ istnieje dla tego sylabusa i formy studiÃ³w."
 				});
 
 			syllabusClass.SyllabusId = request.SyllabusId;
@@ -241,7 +255,7 @@ namespace Syllabus.Api.Controllers
 			});
 		}
 
-		/// <summary>Usuwa pozycjê zajêæ.</summary>
+		/// <summary>Usuwa pozycjÄ™ zajÄ™Ä‡.</summary>
 		[HttpDelete("{id:int}")]
 		[SessionAuthorize]
 		public async Task<IActionResult> Delete(int id)
@@ -256,7 +270,7 @@ namespace Syllabus.Api.Controllers
 			if (user is null)
 				return Unauthorized(new DefaultException
 				{
-					Message = "U¿ytkownik nie istnieje."
+					Message = "UÅ¼ytkownik nie istnieje."
 				});
 
 			if (user.Role != UserRole.Teacher &&
@@ -264,7 +278,7 @@ namespace Syllabus.Api.Controllers
 				return StatusCode(StatusCodes.Status403Forbidden,
 					new DefaultException
 					{
-						Message = "Tylko nauczyciel lub administrator mo¿e usun¹æ zajêcia."
+						Message = "Tylko nauczyciel lub administrator moÅ¼e usunÄ…Ä‡ zajÄ™cia."
 					});
 
 			var syllabusClass = await _db.SyllabusClasses
@@ -273,8 +287,11 @@ namespace Syllabus.Api.Controllers
 			if (syllabusClass is null)
 				return NotFound(new DefaultException
 				{
-					Message = "Nie znaleziono pozycji zajêæ."
+					Message = "Nie znaleziono pozycji zajÄ™Ä‡."
 				});
+
+			if (await _db.Syllabuses.AnyAsync(s => s.Id == syllabusClass.SyllabusId && s.Status == SyllabusStatus.Archived))
+				return Conflict(new DefaultException { Message = "Zarchiwizowany sylabus jest tylko do odczytu." });
 
 			_db.SyllabusClasses.Remove(syllabusClass);
 			await _db.SaveChangesAsync();

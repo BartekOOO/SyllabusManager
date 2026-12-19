@@ -15,11 +15,13 @@ namespace Syllabus.Api
         {
             base.OnModelCreating(modelBuilder);
 
+            modelBuilder.Entity<User>().Property(u => u.Role).IsConcurrencyToken();
             modelBuilder.Entity<User>().ToTable(table =>
                 table.HasCheckConstraint("CK_Users_Role", "[Role] IN (0, 1, 2)"));
 
             modelBuilder.Entity<Models.Syllabus>(entity =>
             {
+                entity.Property(s => s.Status).IsConcurrencyToken();
                 entity.ToTable(table =>
                 {
                     table.HasCheckConstraint("CK_Syllabuses_DegreeLevel", "[DegreeLevel] IN (0, 1, 2)");

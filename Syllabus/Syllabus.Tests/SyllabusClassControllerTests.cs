@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -17,7 +17,7 @@ public class SyllabusClassControllerTests : ControllerTestBase
 	{
 		// Arrange
 		var row = SeedSyllabusClass();
-		var controller = new SyllabusClassController(db);
+		var controller = AsTeacher(new SyllabusClassController(db));
 
 		// Act
 		var result = await controller.GetAll();
@@ -34,7 +34,7 @@ public class SyllabusClassControllerTests : ControllerTestBase
 	{
 		// Arrange
 		var row = SeedSyllabusClass();
-		var controller = new SyllabusClassController(db);
+		var controller = AsTeacher(new SyllabusClassController(db));
 
 		// Act
 		var result = await controller.GetById(row.Id);

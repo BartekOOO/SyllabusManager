@@ -2,6 +2,7 @@
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Syllabus.Api;
 using Syllabus.Api.Controllers;
 using Syllabus.Api.Enums;
 using Syllabus.Api.Requests;
@@ -11,6 +12,31 @@ namespace Syllabus.Tests;
 
 public class FieldOfStudyControllerTests : ControllerTestBase
 {
+	[Fact]
+	public async Task FieldOfStudy_StudentCannotModifyFields()
+	{
+		// Arrange
+		var row = SeedFieldOfStudy();
+		var controller = AsTeacher(new FieldOfStudyController(db));
+		var user = await db.Users.SingleAsync();
+		user.Role = UserRole.Student;
+		await db.SaveChangesAsync();
+
+		// Act
+		var create = await controller.Create(new CreateFieldOfStudyRequest { Name = "Matematyka" });
+		var update = await controller.Update(row.Id, new UpdateFieldOfStudyRequest { Name = "Matematyka" });
+		var delete = await controller.Delete(row.Id);
+
+		// Assert
+		foreach (var result in new[] { create.Result, update.Result, delete })
+		{
+			var forbidden = Assert.IsType<ObjectResult>(result);
+			Assert.Equal(403, forbidden.StatusCode);
+			Assert.NotEmpty(Assert.IsType<DefaultException>(forbidden.Value).Message);
+		}
+		Assert.Equal("Informatyka", (await db.FieldsOfStudy.AsNoTracking().SingleAsync()).Name);
+	}
+
 	// Sprawdza, czy lista zawiera dokładnie jeden zapisany kierunek studiów.
 	[Fact]
 	public async Task FieldOfStudy_GetAll()
